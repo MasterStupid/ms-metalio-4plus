@@ -190,8 +190,8 @@ static inline int vi_telex_tone_target(const uint32_t *cps, size_t n) {
     /* 1. Prefer shaped vowels (ă, â, ê, ô, ơ, ư); for ươ always pick ơ. */
     int shaped = -1, horn_o = -1;
     for (size_t i = 0; i < vc; ++i) {
-        int r, t; bool u;
-        vi_telex_vowel_unpack(cps[v[i]], &r, &t, &u);
+        int r = -1, t = 0; bool u = false;
+        if (!vi_telex_vowel_unpack(cps[v[i]], &r, &t, &u)) continue;
         if (r == 8) horn_o = (int)v[i];
         if (vi_telex_is_shaped_row(r)) shaped = (int)v[i];
     }
@@ -204,7 +204,7 @@ static inline int vi_telex_tone_target(const uint32_t *cps, size_t n) {
     /* 3. Two-vowel cluster: closed syllable or modern oa/oe/uy -> second vowel; else first. */
     if (vc == 2) {
         if (v[1] + 1 < n) return (int)v[1];
-        int r0, r1, t; bool u;
+        int r0 = -1, r1 = -1, t = 0; bool u = false;
         vi_telex_vowel_unpack(cps[v[0]], &r0, &t, &u);
         vi_telex_vowel_unpack(cps[v[1]], &r1, &t, &u);
         if ((r0 == 6 && (r1 == 0 || r1 == 3)) || (r0 == 9 && r1 == 11)) return (int)v[1];

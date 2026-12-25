@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: Apache-2.0
  * Shared image lock menu; storage and presentation remain page/board-owned.
  */
+#include "ui_lang.h"
 typedef enum {IMAGE_LOCK_ANY, IMAGE_LOCK_WALLPAPER, IMAGE_LOCK_BOOKMARK} image_lock_mode_t;
 static image_lock_mode_t s_lock_mode, s_requested_lock_mode;
 static bool s_lock_menu;
