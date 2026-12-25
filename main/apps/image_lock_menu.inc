@@ -21,8 +21,8 @@ static void image_lock_menu_draw(uint8_t *fb) {
         ui_fill_round_rect(fb, card, 28, UI_GRAY_WHITE);
     ui_draw_round_rect(fb, card, 28, UI_GRAY_LIGHT);
     ui_draw_icon(fb, 124, 402, 34, UI_ICON_LOCK, 0);
-    ui_text_vc(fb, 162, 402, 30, "设为锁屏", EPD_DRAW_ALIGN_LEFT, false);
-    const char *labels[] = {"设为壁纸锁屏", "设为透明书封"};
+    ui_text_vc(fb, 162, 402, 30, VI("Đặt màn hình khóa", "设为锁屏"), EPD_DRAW_ALIGN_LEFT, false);
+    const char *labels[] = {VI("Đặt làm hình nền khóa", "设为壁纸锁屏"), VI("Đặt bìa sách trong suốt", "设为透明书封")};
     const ui_icon_t icons[] = {UI_ICON_HOUSE, UI_ICON_BOOKMARK};
     for (unsigned i = 0; i < actions; ++i) {
         unsigned option=image_lock_style(i)==3?1:0;
@@ -32,6 +32,6 @@ static void image_lock_menu_draw(uint8_t *fb) {
         ui_text_vc(fb, r.x + 72, r.y + 40, 27, labels[option], EPD_DRAW_ALIGN_LEFT, false);
         ui_draw_icon(fb, r.x + r.width - 30, r.y + 40, 24, UI_ICON_CHEVRON_RIGHT, 0);
     }
-    ui_draw_button(fb, image_lock_option(actions), "取消", false);
+    ui_draw_button(fb, image_lock_option(actions), VI("Hủy", "取消"), false);
     if (s_message[0]) ui_text_vc(fb, 342, card.y+card.height-26, 18, s_message, EPD_DRAW_ALIGN_CENTER, false);
 }

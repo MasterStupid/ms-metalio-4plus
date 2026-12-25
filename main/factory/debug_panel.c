@@ -27,6 +27,7 @@
 #include "freertos/task.h"
 #include "metalio_hw.h"
 #include "ui_kit.h"
+#include "ui_lang.h"
 #include "vcom_setup.h"
 
 #define TAG "debug_panel"
@@ -51,24 +52,24 @@ static void debug_format_vcom(char* out, size_t size, int mv) {
     if (mv >= 0) {
         snprintf(out, size, "-%d.%02d V", mv / 1000, (mv % 1000) / 10);
     } else {
-        snprintf(out, size, "读取失败");
+        snprintf(out, size, "%s", VI("Lỗi đọc", "读取失败"));
     }
 }
 
 static void debug_labels(char labels[DEBUG_ROWS][72]) {
     char chip[24];
     debug_format_vcom(chip, sizeof(chip), metalio_tps_vcom_mv());
-    snprintf(labels[DEBUG_ROW_VCOM], 72, "VCOM 校准  %s", chip);
+    snprintf(labels[DEBUG_ROW_VCOM], 72, VI("Hiệu chỉnh VCOM  %s", "VCOM 校准  %s"), chip);
 
     const unsigned anti_fade = anti_fade_minutes();
     if (anti_fade == 0) {
-        snprintf(labels[DEBUG_ROW_ANTI_FADE], 72, "防褪色重刷  关闭");
+        snprintf(labels[DEBUG_ROW_ANTI_FADE], 72, "%s", VI("Chống mờ chữ  Tắt", "防褪色重刷  关闭"));
     } else {
-        snprintf(labels[DEBUG_ROW_ANTI_FADE], 72, "防褪色重刷  %u 分钟", anti_fade);
+        snprintf(labels[DEBUG_ROW_ANTI_FADE], 72, VI("Chống mờ chữ  %u phút", "防褪色重刷  %u 分钟"), anti_fade);
     }
 
-    snprintf(labels[DEBUG_ROW_REFRESH], 72, "立即整屏重刷");
-    snprintf(labels[DEBUG_ROW_CONTINUE], 72, "继续开机 Continue");
+    snprintf(labels[DEBUG_ROW_REFRESH], 72, "%s", VI("Làm mới toàn màn hình ngay", "立即整屏重刷"));
+    snprintf(labels[DEBUG_ROW_CONTINUE], 72, "%s", VI("Tiếp tục khởi động", "继续开机 Continue"));
 }
 
 static void debug_draw(uint8_t* fb) {
@@ -77,9 +78,11 @@ static void debug_draw(uint8_t* fb) {
     debug_format_vcom(chip, sizeof(chip), metalio_tps_vcom_mv());
     char subtitle[96];
     snprintf(
-        subtitle, sizeof(subtitle), "最近回读 VCOM %s；点按下方执行，Continue 退出", chip
+        subtitle, sizeof(subtitle),
+        VI("VCOM gần nhất %s · Chạm mục bên dưới để chạy", "最近回读 VCOM %s；点按下方执行，Continue 退出"),
+        chip
     );
-    ui_draw_header(fb, "调试 Debug", subtitle);
+    ui_draw_header(fb, VI("Gỡ lỗi Debug", "调试 Debug"), subtitle);
     char labels[DEBUG_ROWS][72];
     debug_labels(labels);
     for (int i = 0; i < DEBUG_ROWS; i++) {

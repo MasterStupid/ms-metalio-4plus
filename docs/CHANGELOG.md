@@ -1,5 +1,13 @@
 # 版本变更 / Changelog
 
+## Mstupid Metalio S31 0.2.0 · Deep Vietnamese Optimization
+
+- **Vietnamese default & online fonts:** Replaced the `metalio47` built-in UI/fallback font with **Be Vietnam Pro Medium** (134/134 Vietnamese glyphs, OFL 1.1) and curated 5 verified Vietnamese E-Ink online fonts (`Literata`, `Lora`, `Bitter`, `Be Vietnam Pro`, `Noto Serif`) with SHA-256 verification.
+- **Unicode NFC, TXT auto-TOC & hyphenation guard:** Added zero-allocation Vietnamese NFD→NFC normalization (`main/book/vi_nfc.h`) across EPUB, TXT, and book title pipelines; added Vietnamese TXT heading/volume recognition (`Chương/Hồi/Tiết/Bài/Quyển/Phần/Tập/Mở đầu/Ngoại truyện/Phụ lục`) with cache version bump; disabled English Knuth-Liang hyphenation on Vietnamese lines so accented syllables are never split across lines.
+- **Accent-insensitive search & Vietnam UTC+7/NTP:** Added Vietnamese diacritic folding and combining-mark stripping in `components/read_pico_search/` (matching e.g. `dac nhan tam` / `dnt` → *Đắc Nhân Tâm* including NFD filenames); switched default timezone to **UTC+7** (`DD/MM/YYYY`, VN weekdays `CN/T2..T7`) and prioritized `vn.pool.ntp.org`.
+- **Native Vietnamese Telex on-screen keyboard:** Added zero-heap Telex engine (`main/ui/ui_vi_telex.h`) with modern tone placement, double-key undo, toggleable 2-page quick bar (`ă â đ ê ô ơ ư` and tone marks), English toggle, and strict ASCII password mode.
+- **Full Vietnamese UI & Web Transfer Portal:** Localized all `metalio47` user-facing screens (boot, home, bookshelf, reader, TOC, reading ticket, files, transfer, lock/PIN, OTA, settings) via board-scoped `VI()` macro and localized `components/read_pico_transfer/upload.html`, while preserving `pico` isolation and keeping all Metalio S31 hardware waveforms (`GC48/GL48/DU20`) and TPS65185 power/VCOM sequences untouched.
+
 ## Metalio S31 0.3.3-rc107 / S31 refresh and reading update
 
 - S31普通阅读沿用Moku的16灰GL37加六相白（43相），正文、图文与离开图片统一维护整页白底，等黑/等灰保持；水波纹保留原22相迁移并加六相白（28相），速读使用厂家DU14加四相白（18相）。均保留原页数全刷设置及原厂GC48恢复。

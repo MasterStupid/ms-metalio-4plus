@@ -7,6 +7,7 @@
  */
 #include "book_toc.h"
 
+#include "../ui_lang.h"
 #include <stdio.h>
 #include <string.h>
 #include "book_source.h"
@@ -219,25 +220,25 @@ void book_toc_render(uint8_t *fb, const char *book_title, size_t chapters,
     ui_fill_rect_fast((EpdRect){0, 0, UI_LOCK_WIDTH, UI_LOCK_HEIGHT}, 0xe0, fb);
     ui_nav_status(fb);
     ui_nav_back(fb, TOC_LEFT, 79);
-    ui_text_box(fb,(EpdRect){120,79,444,72},34,s_volume_picker?"选择卷":"目录",EPD_DRAW_ALIGN_CENTER,false);
+    ui_text_box(fb,(EpdRect){120,79,444,72},34,s_volume_picker?VI("Chọn quyển", "选择卷"):VI("Mục lục", "目录"),EPD_DRAW_ALIGN_CENTER,false);
 
     char title[160];
     one_line(title, sizeof(title), book_title ? book_title : "");
-    if (!title[0]) strcpy(title, "当前书籍");
+    if (!title[0]) strcpy(title, VI("Sách đang đọc", "当前书籍"));
     toc_title(fb, (EpdRect){TOC_LEFT,160,420,48}, 23, title, 0xe0);
     char total[48];
     size_t volumes=book_navigation_volume_count();
     book_volume_t first_volume;
     bool front=book_navigation_volume(0,&first_volume)&&first_volume.number==0;
-    if(volumes)snprintf(total,sizeof(total),"%u 卷",(unsigned)(volumes-front));
-    else snprintf(total, sizeof(total), "%u 节", (unsigned)chapters);
+    if(volumes)snprintf(total,sizeof(total),VI("%u quyển", "%u 卷"),(unsigned)(volumes-front));
+    else snprintf(total, sizeof(total), VI("%u chương", "%u 节"), (unsigned)chapters);
     ui_text_box(fb,(EpdRect){482,160,166,48},23,total,EPD_DRAW_ALIGN_RIGHT,false);
     ui_fill_rect_fast((EpdRect){TOC_LEFT, 213, TOC_RIGHT - TOC_LEFT, 2}, 0x68, fb);
     if(volumes) {
         size_t group=book_navigation_volume_for(current);
         char volume[160];
         if(s_volume_picker)
-            toc_title(fb,(EpdRect){TOC_LEFT,216,TOC_RIGHT-TOC_LEFT,30},20,"点选卷名，展开该卷目录",0xe0);
+            toc_title(fb,(EpdRect){TOC_LEFT,216,TOC_RIGHT-TOC_LEFT,30},20,VI("Chạm tên quyển để mở mục lục", "点选卷名，展开该卷目录"),0xe0);
         else if(book_navigation_volume_title(group,volume,sizeof(volume))==ESP_OK)
             toc_title(fb,(EpdRect){TOC_LEFT,216,TOC_RIGHT-TOC_LEFT,30},20,volume,0xe0);
     }
@@ -246,7 +247,7 @@ void book_toc_render(uint8_t *fb, const char *book_title, size_t chapters,
         char info[160];one_line(info,sizeof(info),message);fit_line(info,ui_text_effective_px(23),540);
         ui_text_box(fb,(EpdRect){72,408,540,72},23,info,EPD_DRAW_ALIGN_CENTER,false);
     } else if (!chapters) {
-        ui_text_box(fb,(EpdRect){72,408,540,72},25,"这本书没有可用目录",EPD_DRAW_ALIGN_CENTER,false);
+        ui_text_box(fb,(EpdRect){72,408,540,72},25,VI("Sách này không có mục lục", "这本书没有可用目录"),EPD_DRAW_ALIGN_CENTER,false);
     } else {
         for (int row = 0; row < BOOK_TOC_ROWS; ++row) {
             int target=visible_target((size_t)page*BOOK_TOC_ROWS+row,chapters);
@@ -259,9 +260,9 @@ void book_toc_render(uint8_t *fb, const char *book_title, size_t chapters,
                 volume_chevron(fb,r,group==s_open_volume);
                 char title[160],count[32];
                 if(book_navigation_volume_title(group,title,sizeof(title))!=ESP_OK)
-                    snprintf(title,sizeof(title),"第 %u 卷",(unsigned)group+1);
+                    snprintf(title,sizeof(title),VI("Quyển %u", "第 %u 卷"),(unsigned)group+1);
                 toc_title(fb,(EpdRect){r.x+54,r.y+9,416,76},29,title,background);
-                snprintf(count,sizeof(count),"%u 节",(unsigned)volume_body_count(group));
+                snprintf(count,sizeof(count),VI("%u chương", "%u 节"),(unsigned)volume_body_count(group));
                 toc_title(fb,(EpdRect){r.x+478,r.y+9,112,76},21,count,background);
                 continue;
             }
@@ -277,43 +278,43 @@ void book_toc_render(uint8_t *fb, const char *book_title, size_t chapters,
             ui_text_box(fb,(EpdRect){r.x+14,r.y+11,58,72},21,number,EPD_DRAW_ALIGN_LEFT,false);
             char raw[160] = "", label[160];
             if (book_navigation_title(index, raw, sizeof(raw)) != ESP_OK || !raw[0])
-                snprintf(raw, sizeof(raw), "第 %u 节", (unsigned)index + 1);
+                snprintf(raw, sizeof(raw), VI("Chương %u", "第 %u 节"), (unsigned)index + 1);
             char spine_default[32];
-            snprintf(spine_default, sizeof(spine_default), "第 %u 节", (unsigned)source_index + 1);
+            snprintf(spine_default, sizeof(spine_default), VI("Chương %u", "第 %u 节"), (unsigned)source_index + 1);
             if (strcmp(raw, spine_default) == 0)
-                snprintf(raw, sizeof(raw), "第 %u 节", (unsigned)index + 1);
+                snprintf(raw, sizeof(raw), VI("Chương %u", "第 %u 节"), (unsigned)index + 1);
             one_line(label, sizeof(label), raw);
-            if (!label[0]) snprintf(label, sizeof(label), "第 %u 节", (unsigned)index + 1);
+            if (!label[0]) snprintf(label, sizeof(label), VI("Chương %u", "第 %u 节"), (unsigned)index + 1);
             toc_title(fb, (EpdRect){r.x+79,r.y+9,selected?420:495,76}, 30, label,
                        selected ? 0xc0 : UI_GRAY_WHITE);
             if (selected)
-                ui_text_box(fb,(EpdRect){r.x+r.width-93,r.y+11,71,72},24,"当前",EPD_DRAW_ALIGN_RIGHT,false);
+                ui_text_box(fb,(EpdRect){r.x+r.width-93,r.y+11,71,72},24,VI("Hiện tại", "当前"),EPD_DRAW_ALIGN_RIGHT,false);
         }
     }
     const int pages = book_toc_pages(chapters);
-    toc_pill(fb, (EpdRect){36, 1018, 100, 68}, "« 10页", 24, false);
-    toc_pill(fb, (EpdRect){146, 1018, 112, 68}, "‹ 上页", 26, false);
+    toc_pill(fb, (EpdRect){36, 1018, 100, 68}, VI("« 10 tr", "« 10页"), 24, false);
+    toc_pill(fb, (EpdRect){146, 1018, 112, 68}, VI("‹ Trước", "‹ 上页"), 26, false);
     char position[32]; snprintf(position, sizeof(position), "%02d / %02d", page + 1, pages);
     toc_pill(fb, (EpdRect){268, 1018, 148, 68}, position, 25, true);
-    toc_pill(fb, (EpdRect){426, 1018, 112, 68}, "下页 ›", 26, false);
-    toc_pill(fb, (EpdRect){548, 1018, 100, 68}, "10页 »", 24, false);
+    toc_pill(fb, (EpdRect){426, 1018, 112, 68}, VI("Sau ›", "下页 ›"), 26, false);
+    toc_pill(fb, (EpdRect){548, 1018, 100, 68}, VI("10 tr »", "10页 »"), 24, false);
     EpdRect jump = {36, 1100, 612, 74};
     if(volumes) {
         if(s_volume_picker) {
-            toc_pill(fb,jump,"返回章节",28,false);
+            toc_pill(fb,jump,VI("Về chương", "返回章节"),28,false);
             return;
         }
-        toc_pill(fb,(EpdRect){36,1100,196,74},"选择卷",28,false);
+        toc_pill(fb,(EpdRect){36,1100,196,74},VI("Chọn quyển", "选择卷"),28,false);
         jump=(EpdRect){248,1100,400,74};
         ui_fill_round_rect(fb,jump,21,UI_GRAY_WHITE);toc_border(fb,jump,21,false);
-        toc_title(fb,(EpdRect){266,1109,246,56},28,"百分比跳转",UI_GRAY_WHITE);
+        toc_title(fb,(EpdRect){266,1109,246,56},28,VI("Nhảy theo %", "百分比跳转"),UI_GRAY_WHITE);
         char percent[24];snprintf(percent,sizeof(percent),"%d%% ›",(page+1)*100/pages);
         toc_title(fb,(EpdRect){526,1109,104,56},24,percent,UI_GRAY_WHITE);
         return;
     }
     ui_fill_round_rect(fb, jump, 21, UI_GRAY_WHITE);
     toc_border(fb, jump, 21, false);
-    ui_text_box(fb,(EpdRect){58,1109,388,56},28,"按百分比跳转",EPD_DRAW_ALIGN_LEFT,false);
+    ui_text_box(fb,(EpdRect){58,1109,388,56},28,VI("Nhảy theo phần trăm", "按百分比跳转"),EPD_DRAW_ALIGN_LEFT,false);
     char percent[24];
     snprintf(percent, sizeof(percent), "%d%%  ›", (page + 1) * 100 / pages);
     ui_text_box(fb,(EpdRect){468,1109,158,56},28,percent,EPD_DRAW_ALIGN_RIGHT,false);
@@ -325,8 +326,8 @@ void book_toc_render_jump(uint8_t *fb, size_t chapters, int percent) {
     EpdRect card = {44, 356, 596, 572};
     ui_fill_round_rect(fb, card, 30, UI_GRAY_WHITE);
     toc_border(fb, card, 30, true);
-    ui_text_box(fb,(EpdRect){(342)-250,393,500,44},32,"跳到目录位置",EPD_DRAW_ALIGN_CENTER,false);
-    ui_text_box(fb,(EpdRect){(342)-250,450,500,44},24,"选择百分比，先预览目标位置",
+    ui_text_box(fb,(EpdRect){(342)-250,393,500,44},32,VI("Chuyển tới vị trí mục lục", "跳到目录位置"),EPD_DRAW_ALIGN_CENTER,false);
+    ui_text_box(fb,(EpdRect){(342)-250,450,500,44},24,VI("Chọn phần trăm để xem trước vị trí", "选择百分比，先预览目标位置"),
                   EPD_DRAW_ALIGN_CENTER, false);
     char value[24]; snprintf(value, sizeof(value), "%d%%", percent);
     ui_text_fixed(fb, 342, 515, 55, value,EPD_DRAW_ALIGN_CENTER,false);
@@ -342,7 +343,7 @@ void book_toc_render_jump(uint8_t *fb, size_t chapters, int percent) {
     EpdRect target_card = {75, 740, 534, 84};
     ui_fill_round_rect(fb, target_card, 19, 0xe8);
     toc_border(fb, target_card, 19, false);
-    ui_text_box(fb,(EpdRect){99,747,486,30},23,"目标位置",EPD_DRAW_ALIGN_LEFT,false);
+    ui_text_box(fb,(EpdRect){99,747,486,30},23,VI("Vị trí đích", "目标位置"),EPD_DRAW_ALIGN_LEFT,false);
     int pages = book_toc_pages(chapters);
     int target = book_toc_page_from_percent(percent, pages);
     size_t first = (size_t)target * BOOK_TOC_ROWS + 1;
@@ -350,12 +351,12 @@ void book_toc_render_jump(uint8_t *fb, size_t chapters, int percent) {
     if (last > visible_count(chapters)) last = visible_count(chapters);
     char summary[160];
     if (chapters)
-        snprintf(summary, sizeof(summary), book_navigation_volume_count()?"约第 %d / %d 页 · 第 %u～%u 行":"约第 %d / %d 页 · 第 %u～%u 节",
+        snprintf(summary, sizeof(summary), book_navigation_volume_count()?VI("Khoảng trang %d / %d · dòng %u-%u", "约第 %d / %d 页 · 第 %u～%u 行"):VI("Khoảng trang %d / %d · mục %u-%u", "约第 %d / %d 页 · 第 %u～%u 节"),
                  target + 1, pages, (unsigned)first, (unsigned)last);
-    else snprintf(summary, sizeof(summary), "这本书没有可用目录");
+    else snprintf(summary, sizeof(summary), VI("Sách này không có mục lục", "这本书没有可用目录"));
     fit_line(summary, 25, 486);
     ui_text_box(fb,(EpdRect){99,783,486,34},25,summary,EPD_DRAW_ALIGN_LEFT,false);
-    toc_pill(fb, (EpdRect){75, 850, 255, 57}, "取消", 26, false);
+    toc_pill(fb, (EpdRect){75, 850, 255, 57}, VI("Huỷ", "取消"), 26, false);
     ui_fill_round_rect(fb, (EpdRect){354, 850, 255, 57}, 20, 0x40);
-    ui_text_box(fb,(EpdRect){362,858,239,41},26,"跳转",EPD_DRAW_ALIGN_CENTER,true);
+    ui_text_box(fb,(EpdRect){362,858,239,41},26,VI("Đi tới", "跳转"),EPD_DRAW_ALIGN_CENTER,true);
 }

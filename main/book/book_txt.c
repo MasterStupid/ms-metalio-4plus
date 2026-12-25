@@ -9,6 +9,7 @@
 #include "book_source_internal.h"
 #include "book_index_cache.h"
 #include "gbk.h"
+#include "vi_nfc.h"
 #include "esp_heap_caps.h"
 #include <stdlib.h>
 #include <string.h>
@@ -18,7 +19,11 @@
 #define READ_BLOCK (64 * 1024)
 #define PART_TARGET (48 * 1024)
 // 两板缓存只重建定位表，不迁移原进度、书签或TXT。/ Rebuild locations on both boards without migrating progress, bookmarks or source TXT.
+#if KIIKO_BOARD_METALIO47
+#define TXT_CACHE_VERSION 6u
+#else
 #define TXT_CACHE_VERSION 5u
+#endif
 #define TXT_LINE_BYTES 192u
 #define TXT_TITLE_BYTES 160u
 #define NAV_STRONG 1u
@@ -244,6 +249,33 @@ static bool english_heading_number(const char *s) {
     while(*s && strchr("IVXLCDMivxlcdm",*s) && s-begin<16)++s;
     return title_boundary(s) && roman_heading_number(begin,(size_t)(s-begin));
 }
+/* Accent- and case-insensitive prefix matcher for Vietnamese headings (NFC/NFD safe). */
+static const char *vi_match_prefix(const char *s, const char *ascii_word) {
+    while (*ascii_word) {
+        if (*ascii_word == ' ') {
+            const char *next_s = skip_space(s);
+            if (next_s == s) return NULL;
+            s = next_s;
+            ++ascii_word;
+            continue;
+        }
+        uint32_t cp = 0;
+        size_t n = utf8_one((const unsigned char *)s, strlen(s), &cp);
+        if (!n) return NULL;
+        if (vi_nfc_is_mark(cp)) { s += n; continue; }
+        char folded = vi_nfc_fold_ascii(cp);
+        if (!folded || folded != *ascii_word) return NULL;
+        s += n;
+        ++ascii_word;
+        while (*s) {
+            uint32_t mark = 0;
+            size_t mn = utf8_one((const unsigned char *)s, strlen(s), &mark);
+            if (mn && vi_nfc_is_mark(mark)) s += mn;
+            else break;
+        }
+    }
+    return s;
+}
 static bool strong_heading(const char *line, bool isolated) {
     const char *s=skip_space(line);
     if(*s=='#') {
@@ -262,6 +294,21 @@ static bool strong_heading(const char *line, bool isolated) {
         size_t n=strlen(english[i]);
         if(!strncasecmp(s,english[i],n) && (skip_space(s+n)!=s+n || isdigit((unsigned char)s[n])))
             return english_heading_number(skip_space(s+n));
+    }
+    static const char *const vi_numbered[]={"chuong","hoi","quyen","phan","tap","tiet","bai","bo"};
+    for(unsigned i=0;i<sizeof(vi_numbered)/sizeof(*vi_numbered);++i) {
+        const char *after=vi_match_prefix(s,vi_numbered[i]);
+        if(after && (skip_space(after)!=after || isdigit((unsigned char)*after)))
+            return english_heading_number(skip_space(after));
+    }
+    static const char *const vi_special[]={
+        "mo dau","loi mo dau","loi noi dau","loi gioi thieu","loi tua","dan nhap",
+        "gioi thieu","tom tat","van an","tiet tu","ngoai truyen","phien ngoai",
+        "phu luc","ket thuc","loi ket","hau ky","vi thanh","chuong ket"
+    };
+    for(size_t i=0;i<sizeof(vi_special)/sizeof(*vi_special);++i) {
+        const char *after=vi_match_prefix(s,vi_special[i]);
+        if(after && title_boundary(after)) return true;
     }
     static const char *special[]={"简介","内容简介","序","序言","序章","前言","楔子","引子","尾声","后记","终章","跋","附录","Prologue","Epilogue","Appendix"};
     if (!strncmp(s,"番外",6)) return true;
@@ -344,6 +391,30 @@ static unsigned navigation_numbering(const char *line) {
         }
         if(!number||!title_boundary(s))return 0;
         volume=i==1;english_number=true;goto classified;
+    }
+    static const struct { const char *word; bool is_vol; } vi_heads[]={
+        {"chuong",false},{"hoi",false},{"tiet",false},{"bai",false},
+        {"quyen",true},{"phan",true},{"tap",true},{"bo",true}
+    };
+    for(unsigned i=0;i<sizeof(vi_heads)/sizeof(*vi_heads);++i) {
+        const char *after=vi_match_prefix(s,vi_heads[i].word);
+        if(!after || (skip_space(after)==after && !isdigit((unsigned char)*after))) continue;
+        s=skip_space(after);const char *begin=s;
+        if(isdigit((unsigned char)*s))number=heading_ordinal(&s);
+        else {
+            while(*s&&strchr("IVXLCDMivxlcdm",*s)&&s-begin<16)++s;
+            if(!roman_heading_number(begin,(size_t)(s-begin)))return 0;
+            unsigned previous=0;
+            static const char roman_digits[]="IVXLCDM";
+            for(const char *p=s;p>begin;){
+                const char *at=strchr(roman_digits,toupper((unsigned char)*--p));
+                static const unsigned values[]={1,5,10,50,100,500,1000};
+                unsigned v=values[at-roman_digits];
+                if(v<previous)number-=v;else{number+=v;previous=v;}
+            }
+        }
+        if(!number||!title_boundary(s))return 0;
+        volume=vi_heads[i].is_vol;english_number=true;goto classified;
     }
     if(!strncmp(s,"第",3)) {
         s=skip_space(s+3);number=heading_ordinal(&s);
@@ -550,7 +621,7 @@ esp_err_t book_txt_title(book_txt_t *b,size_t i,bool navigation,char *buf,size_t
             if(!used && (cp==' '||cp=='\t'||cp==0x3000||cp==0xa0))continue;
             char scalar[4];size_t n=encode(cp,scalar);
             if(used+n>=limit)break;
-            memcpy(label+used,scalar,n);used+=n;label[used]=0;
+            vi_nfc_append_utf8(label,&used,0,scalar,n);label[used]=0;
         }
         char *trimmed=trim_line(label);if(trimmed!=label)memmove(label,trimmed,strlen(trimmed)+1);
     }
@@ -569,6 +640,14 @@ static bool heading(const char *s) {
     if (!strncmp(s, "Chapter", 7)) {
         s += 7; while (*s == ' ' || *s == '\t') ++s;
         return isdigit((unsigned char)*s) != 0;
+    }
+    static const char *const vi_legacy[] = {"chuong", "hoi", "phan", "quyen", "tap"};
+    for (unsigned i = 0; i < sizeof(vi_legacy) / sizeof(*vi_legacy); ++i) {
+        const char *after = vi_match_prefix(s, vi_legacy[i]);
+        if (after && (*after == ' ' || *after == '\t')) {
+            while (*after == ' ' || *after == '\t') ++after;
+            if (isdigit((unsigned char)*after)) return true;
+        }
     }
     if (strncmp(s, "第", 3)) return false;
     s += 3; bool number = false;
@@ -598,8 +677,10 @@ static esp_err_t index_book(reader_t *r, book_txt_t *b) {
             start = r->offset; len = 0; line[0] = 0; overflow = false;
         } else if (cp != '\r') {
             char bytes[4]; size_t n = encode(cp, bytes);
-            if (len + n <= TXT_LINE_BYTES && !overflow) { memcpy(line + len, bytes, n); len += n; line[len] = 0; }
-            else overflow = true;
+            if (len + n <= TXT_LINE_BYTES && !overflow) {
+                vi_nfc_append_utf8(line, &len, 0, bytes, n);
+                line[len] = 0;
+            } else overflow = true;
         }
     }
     if (ferror(b->file)) return ESP_FAIL;
@@ -775,16 +856,18 @@ esp_err_t book_txt_load_target(book_txt_t *b, size_t i, size_t source_offset,
     esp_err_t err = reset(r, b, start); size_t used = 0; uint32_t cp;
     size_t begin=0,hi=b->nav_count;
     while(begin<hi){size_t mid=begin+(hi-begin)/2;if(nav_at(b,mid)->offset<start)begin=mid+1;else hi=mid;}
-    size_t navigation=begin;
+    size_t navigation=begin, nfc_min=0;
     if (!err) while (r->offset < end) {
-        if(text_offset && target!=UINT32_MAX && r->offset>=target){*text_offset=used;target=UINT32_MAX;}
-        while(navigation<b->nav_count && nav_at(b,navigation)->offset<=r->offset && nav_at(b,navigation)->offset<end)
+        if(text_offset && target!=UINT32_MAX && r->offset>=target){*text_offset=used;target=UINT32_MAX;nfc_min=used;}
+        while(navigation<b->nav_count && nav_at(b,navigation)->offset<=r->offset && nav_at(b,navigation)->offset<end){
             nav_at(b,navigation++)->text_offset=(uint32_t)used;
+            nfc_min=used;
+        }
         if(!next(r,&cp))break;
         char bytes[4]; size_t n = encode(cp, bytes);
         // 文件被外部改写时拒绝越过已索引边界。/ Reject crossing indexed bounds if the file changed externally.
         if (r->offset > end || n >= cap - used) { err = ESP_ERR_INVALID_SIZE; break; }
-        memcpy(out + used, bytes, n); used += n;
+        vi_nfc_append_utf8(out, &used, nfc_min, bytes, n);
     }
     if (ferror(b->file) || r->offset != end) err = ESP_FAIL;
     if(text_offset && target!=UINT32_MAX && r->offset==target)*text_offset=used;

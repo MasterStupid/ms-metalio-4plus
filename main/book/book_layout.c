@@ -639,7 +639,7 @@ static bool take_line(size_t off, int advance_limit, int hang_margin, size_t* ne
     size_t word_start = visible_off, wrap_next = visible_off, wrap_end = visible_off;
     size_t ink_end = visible_off, before_last_ink = visible_off, resume = SIZE_MAX;
     int64_t wrap_width = 0, ink_width = 0, before_last_ink_width = 0;
-    bool previous_word = false, english_line = true;
+    bool previous_word = false, english_line = true, vietnamese_line = false;
     int64_t stretch = 0, shrink = 0, ink_stretch = 0, ink_shrink = 0;
     int64_t wrap_stretch = 0, wrap_shrink = 0;
     s_line[0] = 0;
@@ -660,6 +660,9 @@ static bool take_line(size_t off, int advance_limit, int hang_margin, size_t* ne
             wrap_stretch = ink_stretch; wrap_shrink = ink_shrink;
         }
         if (cp >= 0x2e80 && cp <= 0xffef) english_line = false;
+        if (cp == 0x0102 || cp == 0x0103 || cp == 0x0110 || cp == 0x0111 ||
+            cp == 0x01a0 || cp == 0x01a1 || cp == 0x01af || cp == 0x01b0 ||
+            (cp >= 0x1ea0 && cp <= 0x1ef9)) vietnamese_line = true;
         // 字体逐字取整后累加 advance；单字测量避免反复扫描整行前缀。
         // Font advances are rounded per glyph and summed; measure each glyph once instead of every prefix.
         char glyph[5];
@@ -681,7 +684,7 @@ static bool take_line(size_t off, int advance_limit, int hang_margin, size_t* ne
                     size_t split = end;
                     int64_t split_width = width;
                     int whole_cost = line_badness(available - wrap_width, wrap_stretch, wrap_shrink);
-                    if (word && english_body && hyphenate_line(visible_off, word_start, limit,
+                    if (word && english_body && !vietnamese_line && hyphenate_line(visible_off, word_start, limit,
                             *px, available, stretch, shrink, whole_cost, &split, &split_width)) {
                         end = split; width = split_width;
                         break;
@@ -691,7 +694,7 @@ static bool take_line(size_t off, int advance_limit, int hang_margin, size_t* ne
                     s_line[end - visible_off] = 0;
                     break;
                 }
-                if (word && english_body && hyphenate_line(visible_off, word_start, limit, *px,
+                if (word && english_body && !vietnamese_line && hyphenate_line(visible_off, word_start, limit, *px,
                         available, stretch, shrink, 10051, &end, &width)) break;
             }
             // 优先让行尾正文对齐，再允许右标点小幅悬挂到留白；超出安全宽度才回退前一字。

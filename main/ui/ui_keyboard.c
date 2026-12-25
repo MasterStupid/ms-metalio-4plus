@@ -12,15 +12,419 @@
  * 用户修订：候选高频变化后在无触摸停顿时仅整理词栏，不打断连打、不全屏黑闪。
  * User revision: settle only the word strip after frequent changes and a touch-free pause, without interrupting typing or flashing the whole screen.
  */
+#if KIIKO_BOARD_METALIO47
+#include "ui_keyboard.h"
+#include "ui_ime.h"
+#include "ui_vi_telex.h"
+#include <ui_kit.h>
+#include "metalio_hw.h"
+#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+
+static ui_text_edit_t *s_edit;
+static char s_notice[80];
+static bool s_ascii, s_vi_telex, s_upper;
+static unsigned s_panel, s_vi_bar_page;
+static ui_vi_telex_state_t s_telex;
+static bool s_pressed, s_probe, s_keys_only;
+static int s_probe_x, s_probe_y;
+static EpdRect s_pressed_area, s_feedback_area, s_key_clip;
+enum { DIRTY_FIELD = 1, DIRTY_WORDS = 2, DIRTY_LAYOUT = 16, DIRTY_FEEDBACK = 32, DIRTY_WORDS_SETTLE = 64 };
+static unsigned s_dirty;
+enum { WORDS_SETTLE_CHANGES = 6, WORDS_SETTLE_IDLE_MS = 700 };
+static unsigned s_word_updates;
+static int64_t s_words_idle_since = -1;
+static bool s_delete_hold;
+static EpdRect s_delete_area;
+static int s_delete_top;
+static int64_t s_delete_next_ms, s_delete_last_ms;
+
+static uint32_t stamp(const char *text) {
+    uint32_t value = 2166136261u;
+    for (const unsigned char *p = (const unsigned char *)text; *p; ++p) value = (value ^ *p) * 16777619u;
+    return value;
+}
+
+static const char *const vi_symbols[] = {
+    ",",".","?","!",":",";","\"","'","(",")",
+    "“","”","…","—","·","-","_","/","@","#",
+    "&","+","=","%","\\","*","$","<",">","₫"
+};
+static const char *const ascii_symbols[] = {
+    "!","@","#","$","%","^","&","*","(",")",
+    "-","_","+","=","/","\\",":",";","\"","'",
+    ".",",","?","<",">","[","]","{","}","|",
+    "`","~"
+};
+
+static EpdRect rect(int x, int y, int w, int h, int top) { return (EpdRect){x, y + top, w, h}; }
+static bool same_rect(EpdRect a, EpdRect b) { return a.x == b.x && a.y == b.y && a.width == b.width && a.height == b.height; }
+static bool intersects(EpdRect a, EpdRect b) { return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height; }
+
+void ui_keyboard_end(void) {
+    ui_keyboard_hold_cancel();
+    s_pressed = s_probe = s_keys_only = false;
+    s_feedback_area = (EpdRect){0};
+    s_edit = NULL;
+    s_dirty = 0;
+    s_word_updates = 0;
+    s_words_idle_since = -1;
+    s_telex = (ui_vi_telex_state_t){0};
+    memset(s_notice, 0, sizeof(s_notice));
+}
+
+void ui_keyboard_begin(ui_text_edit_t *edit, bool ascii_only) {
+    ui_keyboard_end();
+    s_edit = edit;
+    s_ascii = ascii_only;
+    s_vi_telex = !ascii_only;
+    s_upper = false;
+    s_panel = 0;
+    s_vi_bar_page = 0;
+}
+
+bool ui_keyboard_pending(void) { return false; }
+
+static bool insert(const char *text) {
+    s_telex.standalone_w = false;
+    if (s_edit && ui_text_edit_insert(s_edit, text)) { s_notice[0] = 0; return true; }
+    snprintf(s_notice, sizeof(s_notice), "Đã đạt giới hạn độ dài văn bản");
+    return false;
+}
+
+static void key_paint(uint8_t *fb, EpdRect r, const char *text, int px, bool dark, bool utility) {
+    if (s_probe) { if (ui_rect_hit(r, s_probe_x, s_probe_y)) s_key_clip = r; return; }
+    if (s_keys_only && !intersects(r, s_key_clip)) return;
+    bool pressed = s_pressed && same_rect(r, s_pressed_area);
+    ui_fill_round_rect(fb, r, 12, dark ? (pressed ? 0x50 : UI_GRAY_BLACK) : pressed ? 0xb0 : utility ? 0xd8 : UI_GRAY_WHITE);
+    ui_draw_round_rect(fb, r, 12, pressed ? 0x20 : 0x60);
+    if (!strcmp(text, "⌫")) {
+        int cx = r.x + r.width / 2, cy = r.y + r.height / 2 + (pressed ? 2 : 0);
+        for (int d = 0; d < 2; ++d) {
+            epd_draw_line(cx - 17, cy, cx - 7, cy - 11 + d, UI_GRAY_BLACK, fb);
+            epd_draw_line(cx - 17, cy, cx - 7, cy + 11 - d, UI_GRAY_BLACK, fb);
+            epd_draw_line(cx - 7, cy - 11 + d, cx + 17, cy - 11 + d, UI_GRAY_BLACK, fb);
+            epd_draw_line(cx - 7, cy + 11 - d, cx + 17, cy + 11 - d, UI_GRAY_BLACK, fb);
+            epd_draw_line(cx + 17 - d, cy - 11, cx + 17 - d, cy + 11, UI_GRAY_BLACK, fb);
+            epd_draw_line(cx - 2, cy - 5 + d, cx + 8, cy + 5 + d, UI_GRAY_BLACK, fb);
+            epd_draw_line(cx - 2, cy + 5 + d, cx + 8, cy - 5 + d, UI_GRAY_BLACK, fb);
+        }
+    } else if (!strcmp(text, "⇧")) {
+        const int cx = r.x + r.width / 2, cy = r.y + r.height / 2 + (pressed ? 2 : 0);
+        const int points[][2] = {{0,-16},{-18,1},{-7,1},{-7,15},{7,15},{7,1},{18,1},{0,-16}};
+        for (int d = 0; d < 2; d++) for (unsigned i = 1; i < sizeof(points)/sizeof(points[0]); i++)
+            epd_draw_line(cx + points[i-1][0] + d, cy + points[i-1][1], cx + points[i][0] + d, cy + points[i][1], dark ? UI_GRAY_WHITE : UI_GRAY_BLACK, fb);
+    } else ui_text_fixed_vc(fb, r.x + r.width / 2, r.y + r.height / 2 + (pressed ? 2 : 0), px, text, EPD_DRAW_ALIGN_CENTER, dark);
+}
+
+bool ui_keyboard_page(int direction) {
+    if (!direction) return false;
+    s_vi_bar_page = s_vi_bar_page ? 0 : 1;
+    s_dirty |= DIRTY_WORDS;
+    return true;
+}
+
+static void paint_quick_bar(uint8_t *fb, int top) {
+    if (!s_probe && !s_keys_only) {
+        const char *hint = s_notice[0] ? s_notice :
+            s_ascii ? "Nhập mật khẩu (chữ không dấu, số, ký tự)" :
+            s_vi_telex ? (s_vi_bar_page == 0
+                ? "Telex: aa=â aw=ă dd=đ · s f r x j dấu · z bỏ dấu"
+                : "Chạm dấu bên dưới để gắn dấu cho từ vừa gõ") :
+            "Tiếng Anh · Chạm Shift đổi chữ hoa / thường";
+        ui_text_fixed_vc(fb, 28, top + 75, 20, hint, EPD_DRAW_ALIGN_LEFT, false);
+    }
+    key_paint(fb, rect(24, 104, 44, 56, top), "‹", 30, false, true);
+    key_paint(fb, rect(616, 104, 44, 56, top), "›", 30, false, true);
+    if (!s_ascii && s_vi_telex) {
+        if (s_vi_bar_page == 0) {
+            static const char *const vi_lo[7] = {"ă","â","đ","ê","ô","ơ","ư"};
+            static const char *const vi_hi[7] = {"Ă","Â","Đ","Ê","Ô","Ơ","Ư"};
+            for (int i = 0; i < 7; ++i)
+                key_paint(fb, rect(76 + i * 76, 104, 70, 56, top), s_upper ? vi_hi[i] : vi_lo[i], 27, false, false);
+        } else {
+            static const char *const tones[6] = {"Sắc","Huyền","Hỏi","Ngã","Nặng","Bỏ"};
+            for (int i = 0; i < 6; ++i)
+                key_paint(fb, rect(76 + i * 89, 104, 83, 56, top), tones[i], 20, false, i == 5);
+        }
+    } else {
+        static const char *const en_p0[6] = {".","-","_","@","/","Xóa"};
+        static const char *const en_p1[6] = {".com",".vn",":","?","!","Xóa"};
+        const char *const *items = s_vi_bar_page == 0 ? en_p0 : en_p1;
+        for (int i = 0; i < 6; ++i)
+            key_paint(fb, rect(76 + i * 89, 104, 83, 56, top), items[i], 21, false, i == 5);
+    }
+}
+
+void ui_keyboard_draw(uint8_t *fb, int top) {
+    if (!s_probe && !s_keys_only) {
+        ui_fill_round_rect(fb, rect(16, -12, 652, 534, top), 26, 0xe8);
+        ui_draw_round_rect(fb, rect(16, -12, 652, 534, top), 26, 0x60);
+    }
+    key_paint(fb, rect(24, 0, 144, 44, top), "Telex", 23, !s_ascii && s_vi_telex && !s_panel, s_ascii);
+    key_paint(fb, rect(176, 0, 144, 44, top), "English", 23, (s_ascii || !s_vi_telex) && !s_panel, false);
+    if (!s_probe && !s_keys_only) {
+        const char *mode = s_ascii ? "Mật khẩu" : s_panel ? "Số & Ký tự" :
+            s_vi_telex ? (s_upper ? "Telex · HOA" : "Tiếng Việt") :
+                         (s_upper ? "English · HOA" : "English");
+        ui_text_fixed_vc(fb, 651, top + 22, 23, mode, EPD_DRAW_ALIGN_RIGHT, false);
+    }
+    paint_quick_bar(fb, top);
+
+    static const char *const rows[] = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
+    for (int row = 0; row < 3; ++row) {
+        int len = s_panel ? 10 : (int)strlen(rows[row]);
+        int left = s_panel || !row ? 24 : row == 1 ? 55 : 117;
+        for (int col = 0; col < len; ++col) {
+            if (s_panel && row == 2 && col >= 8) continue;
+            char letter[2] = {0}; const char *label;
+            if (s_panel == 1) {
+                letter[0] = row == 0 ? "1234567890"[col] : ascii_symbols[(row - 1) * 10 + col][0];
+                label = letter;
+            } else if (s_panel >= 2) {
+                const char *const *tbl = (s_vi_telex && !s_ascii && s_panel == 2) ? vi_symbols : ascii_symbols;
+                int idx = s_panel == 3 && row == 0 && col < 6 ? (const int[]){30,31,28,29,26,27}[col] : row * 10 + col;
+                label = tbl[idx];
+            } else {
+                letter[0] = s_upper ? (char)(rows[row][col] - 32) : rows[row][col];
+                label = letter;
+            }
+            key_paint(fb, rect(left + col * 64, 180 + row * 78, 56, 68, top), label, 28, false, false);
+        }
+    }
+    if (s_panel) {
+        key_paint(fb, rect(536, 336, 56, 68, top), "Xóa", 20, false, true);
+        key_paint(fb, rect(600, 336, 56, 68, top), "⌫", 28, false, true);
+    } else {
+        key_paint(fb, rect(24, 336, 80, 68, top), "⇧", 30, s_upper, true);
+        key_paint(fb, rect(578, 336, 82, 68, top), "⌫", 31, false, true);
+    }
+    key_paint(fb, rect(24, 430, 86, 72, top), s_panel ? "ABC" : "123", 24, false, true);
+    key_paint(fb, rect(118, 430, 80, 72, top), s_panel == 2 ? "Thêm" : "#+=", 22, false, true);
+    key_paint(fb, rect(206, 430, 220, 72, top), "Dấu cách", 24, false, false);
+    key_paint(fb, rect(434, 430, 92, 72, top), s_ascii ? "EN" : s_vi_telex ? "VN/EN" : "EN/VN", 21, false, true);
+    key_paint(fb, rect(534, 430, 126, 72, top), "Xong", 26, true, false);
+}
+
+static void backspace(void) {
+    s_telex.standalone_w = false;
+    if (s_edit) ui_text_edit_backspace(s_edit);
+    s_notice[0] = 0;
+}
+
+static void letter_key(char letter) {
+    char ch = s_upper ? (char)(letter - 32) : letter;
+    if (!s_ascii && s_vi_telex) {
+        if (!vi_telex_input(s_edit, ch, &s_telex))
+            snprintf(s_notice, sizeof(s_notice), "Đã đạt giới hạn độ dài văn bản");
+        else s_notice[0] = 0;
+        return;
+    }
+    char text[2] = {ch, 0};
+    insert(text);
+}
+
+static ui_keyboard_result_t tap(int x, int y, int top) {
+    if (!s_edit || y < top || y >= top + 510 || x < 24 || x >= 660) return UI_KEYBOARD_NONE;
+    if (ui_rect_hit(rect(24, 0, 144, 44, top), x, y) || ui_rect_hit(rect(176, 0, 144, 44, top), x, y)) {
+        bool want_telex = x < 168;
+        if (want_telex && s_ascii) {
+            snprintf(s_notice, sizeof(s_notice), "Mật khẩu chỉ dùng chữ không dấu, số, ký tự");
+            return UI_KEYBOARD_CHANGED;
+        }
+        if (want_telex == s_vi_telex && !s_panel) return UI_KEYBOARD_NONE;
+        s_vi_telex = want_telex;
+        s_panel = 0;
+        s_vi_bar_page = 0;
+        s_telex.standalone_w = false;
+        s_notice[0] = 0;
+        return UI_KEYBOARD_CHANGED;
+    }
+    if (y >= top + 104 && y < top + 160) {
+        if (x < 68) return ui_keyboard_page(-1) ? UI_KEYBOARD_CHANGED : UI_KEYBOARD_NONE;
+        if (x >= 616) return ui_keyboard_page(1) ? UI_KEYBOARD_CHANGED : UI_KEYBOARD_NONE;
+        if (!s_ascii && s_vi_telex) {
+            if (s_vi_bar_page == 0) {
+                static const char *const vi_lo[7] = {"ă","â","đ","ê","ô","ơ","ư"};
+                static const char *const vi_hi[7] = {"Ă","Â","Đ","Ê","Ô","Ơ","Ư"};
+                for (int i = 0; i < 7; ++i) if (ui_rect_hit(rect(76 + i * 76, 104, 70, 56, top), x, y)) {
+                    insert(s_upper ? vi_hi[i] : vi_lo[i]);
+                    return UI_KEYBOARD_CHANGED;
+                }
+            } else {
+                static const int tone_codes[6] = {2, 1, 3, 4, 5, 0};
+                for (int i = 0; i < 6; ++i) if (ui_rect_hit(rect(76 + i * 89, 104, 83, 56, top), x, y)) {
+                    if (vi_telex_apply_tone_button(s_edit, tone_codes[i], &s_telex)) s_notice[0] = 0;
+                    return UI_KEYBOARD_CHANGED;
+                }
+            }
+        } else {
+            static const char *const en_p0[6] = {".","-","_","@","/",""};
+            static const char *const en_p1[6] = {".com",".vn",":","?","!",""};
+            const char *const *items = s_vi_bar_page == 0 ? en_p0 : en_p1;
+            for (int i = 0; i < 6; ++i) if (ui_rect_hit(rect(76 + i * 89, 104, 83, 56, top), x, y)) {
+                if (i == 5) {
+                    s_edit->text[0] = 0; ui_text_edit_place(s_edit, 0);
+                    s_telex.standalone_w = false; s_notice[0] = 0;
+                } else insert(items[i]);
+                return UI_KEYBOARD_CHANGED;
+            }
+        }
+        return UI_KEYBOARD_NONE;
+    }
+    if (y >= top + 430 && y < top + 502) {
+        if (x >= 534) return UI_KEYBOARD_DONE;
+        if (x >= 434) {
+            if (!s_ascii) {
+                s_vi_telex = !s_vi_telex;
+                s_vi_bar_page = 0;
+                s_panel = 0;
+                s_telex.standalone_w = false;
+                s_notice[0] = 0;
+            } else snprintf(s_notice, sizeof(s_notice), "Mật khẩu chỉ dùng chữ không dấu, số, ký tự");
+        } else if (x >= 206) insert(" ");
+        else if (x < 110) s_panel = s_panel ? 0 : 1;
+        else s_panel = s_panel == 2 ? 3 : 2;
+        return UI_KEYBOARD_CHANGED;
+    }
+    static const char *const rows[] = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
+    for (int row = 0; row < 3; ++row) {
+        if (s_panel && row == 2 && ui_rect_hit(rect(600, 336, 56, 68, top), x, y)) { backspace(); return UI_KEYBOARD_CHANGED; }
+        if (s_panel && row == 2 && ui_rect_hit(rect(536, 336, 56, 68, top), x, y)) {
+            s_edit->text[0] = 0; ui_text_edit_place(s_edit, 0);
+            s_telex.standalone_w = false; s_notice[0] = 0;
+            return UI_KEYBOARD_CHANGED;
+        }
+        if (!s_panel && row == 2 && ui_rect_hit(rect(24, 336, 80, 68, top), x, y)) { s_upper = !s_upper; return UI_KEYBOARD_CHANGED; }
+        if (!s_panel && row == 2 && ui_rect_hit(rect(578, 336, 82, 68, top), x, y)) { backspace(); return UI_KEYBOARD_CHANGED; }
+        int left = s_panel || !row ? 24 : row == 1 ? 55 : 117;
+        int len = s_panel ? (row == 2 ? 8 : 10) : (int)strlen(rows[row]);
+        for (int col = 0; col < len; ++col) if (ui_rect_hit(rect(left + col * 64, 180 + row * 78, 56, 68, top), x, y)) {
+            if (!s_panel) letter_key(rows[row][col]);
+            else if (s_panel == 1) {
+                char value[2] = {row == 0 ? "1234567890"[col] : ascii_symbols[(row - 1) * 10 + col][0], 0};
+                insert(value);
+            } else {
+                const char *const *tbl = (s_vi_telex && !s_ascii && s_panel == 2) ? vi_symbols : ascii_symbols;
+                int idx = s_panel == 3 && row == 0 && col < 6 ? (const int[]){30,31,28,29,26,27}[col] : row * 10 + col;
+                insert(tbl[idx]);
+            }
+            return UI_KEYBOARD_CHANGED;
+        }
+    }
+    return UI_KEYBOARD_NONE;
+}
+
+static void feedback_dirty(EpdRect area) {
+    s_feedback_area = s_feedback_area.width ? ui_rect_union(s_feedback_area, area) : area;
+    s_dirty |= DIRTY_FEEDBACK;
+}
+bool ui_keyboard_release(void) {
+    ui_keyboard_hold_cancel();
+    if (!s_pressed) return false;
+    feedback_dirty(s_pressed_area); s_pressed = false; return true;
+}
+bool ui_keyboard_press(int x, int y, int top, int64_t now_ms) {
+    s_words_idle_since = -1;
+    ui_keyboard_release();
+    ui_keyboard_hold_start(x, y, top, now_ms);
+    if (!s_edit || x < 0 || y < 0) return false;
+    s_probe = true; s_probe_x = x; s_probe_y = y; s_key_clip = (EpdRect){0};
+    ui_keyboard_draw(NULL, top); s_probe = false;
+    if (!s_key_clip.width) return false;
+    s_pressed_area = s_key_clip; s_pressed = true;
+    (void)metalio_haptic_click();
+    feedback_dirty(s_pressed_area); return true;
+}
+void ui_keyboard_hold_cancel(void) { s_delete_hold = false; }
+void ui_keyboard_hold_start(int x, int y, int top, int64_t now_ms) {
+    ui_keyboard_hold_cancel();
+    if (!s_edit || now_ms < 0) return;
+    EpdRect area = s_panel ? rect(600, 336, 56, 68, top) : rect(578, 336, 82, 68, top);
+    if (!ui_rect_hit(area, x, y)) return;
+    s_delete_area = area; s_delete_top = top;
+    s_delete_hold = true; s_delete_last_ms = now_ms; s_delete_next_ms = now_ms + UI_LONG_PRESS_MS;
+}
+ui_keyboard_result_t ui_keyboard_hold_tick(bool held, int x, int y, int64_t now_ms) {
+    if (!s_delete_hold) return UI_KEYBOARD_NONE;
+    if (!s_edit || !held || now_ms < s_delete_last_ms || !ui_rect_hit(s_delete_area, x, y)) {
+        ui_keyboard_hold_cancel(); return UI_KEYBOARD_NONE;
+    }
+    s_delete_last_ms = now_ms;
+    if (now_ms < s_delete_next_ms) return UI_KEYBOARD_NONE;
+    if (!s_edit->cursor) { ui_keyboard_hold_cancel(); return UI_KEYBOARD_NONE; }
+    s_delete_next_ms = now_ms + 120;
+    ui_keyboard_result_t result = ui_keyboard_tap(s_delete_area.x + s_delete_area.width / 2,
+        s_delete_area.y + s_delete_area.height / 2, s_delete_top, now_ms);
+    if (result == UI_KEYBOARD_NONE) ui_keyboard_hold_cancel();
+    else (void)metalio_haptic_click();
+    return result;
+}
+ui_keyboard_result_t ui_keyboard_idle_tick(bool touching, int64_t now_ms) {
+    if (!s_edit || s_dirty || touching || s_pressed || s_delete_hold ||
+        now_ms < 0 || s_word_updates < WORDS_SETTLE_CHANGES) {
+        s_words_idle_since = -1; return UI_KEYBOARD_NONE;
+    }
+    if (s_words_idle_since < 0 || now_ms < s_words_idle_since) {
+        s_words_idle_since = now_ms; return UI_KEYBOARD_NONE;
+    }
+    if (now_ms - s_words_idle_since < WORDS_SETTLE_IDLE_MS) return UI_KEYBOARD_NONE;
+    s_dirty |= DIRTY_WORDS_SETTLE;
+    return UI_KEYBOARD_CHANGED;
+}
+ui_keyboard_result_t ui_keyboard_tap(int x, int y, int top, int64_t now_ms) {
+    (void)now_ms;
+    if (!s_edit) return UI_KEYBOARD_NONE;
+    uint32_t text = stamp(s_edit->text), notice = stamp(s_notice);
+    size_t cursor = s_edit->cursor;
+    bool telex = s_vi_telex, upper = s_upper;
+    unsigned panel = s_panel, bar_page = s_vi_bar_page;
+    ui_keyboard_result_t result = tap(x, y, top);
+    if (result != UI_KEYBOARD_CHANGED) return result == UI_KEYBOARD_NONE && s_dirty ? UI_KEYBOARD_CHANGED : result;
+    if (text != stamp(s_edit->text) || cursor != s_edit->cursor) s_dirty |= DIRTY_FIELD;
+    if (telex != s_vi_telex || upper != s_upper || panel != s_panel) s_dirty |= DIRTY_LAYOUT;
+    else if (notice != stamp(s_notice) || bar_page != s_vi_bar_page) s_dirty |= DIRTY_WORDS;
+    return s_dirty ? result : UI_KEYBOARD_NONE;
+}
+static void include(ui_keyboard_update_t *update, EpdRect area) {
+    update->area = update->area.width ? ui_rect_union(update->area, area) : area;
+}
+ui_keyboard_update_t ui_keyboard_update(uint8_t *fb, int top, EpdRect field, int px,
+                                        bool masked, const char *suffix, bool force_field) {
+    ui_keyboard_update_t update = {.layout = (s_dirty & DIRTY_LAYOUT) != 0,
+        .settle = s_dirty == DIRTY_WORDS_SETTLE && !force_field};
+    if (!s_edit) return update;
+    if (force_field || (s_dirty & DIRTY_FIELD)) {
+        ui_clear_rect_fast(fb, field);
+        ui_text_input_draw(fb, s_edit, field, px, masked, suffix);
+        include(&update, field); update.field = true;
+    }
+    if (update.layout) {
+        ui_keyboard_draw(fb, top);
+        include(&update, rect(16, -12, 652, 534, top));
+        s_word_updates = 0; s_words_idle_since = -1;
+    } else if (s_dirty & (DIRTY_WORDS | DIRTY_WORDS_SETTLE)) {
+        EpdRect area = rect(24, 52, 636, 114, top);
+        epd_fill_rect(area, 0xe8, fb); paint_quick_bar(fb, top); include(&update, area);
+        if (update.settle) s_word_updates = 0;
+        else if ((s_dirty & DIRTY_WORDS) && s_word_updates < WORDS_SETTLE_CHANGES) ++s_word_updates;
+        s_words_idle_since = -1;
+    }
+    if (!update.layout && (s_dirty & DIRTY_FEEDBACK)) {
+        s_keys_only = true; s_key_clip = s_feedback_area;
+        ui_keyboard_draw(fb, top); s_keys_only = false;
+        include(&update, s_feedback_area);
+    }
+    s_feedback_area = (EpdRect){0}; s_dirty = 0;
+    return update;
+}
+#else
 #include "ui_keyboard.h"
 #include "ui_ime.h"
 #include <ui_kit.h>
 #include "read_pico_search.h"
 #include "esp_heap_caps.h"
-#if KIIKO_BOARD_METALIO47
-#include "metalio_hw.h"
-#else
-#endif
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -119,16 +523,6 @@ static void key_paint(uint8_t *fb, EpdRect r, const char *text, int px, bool dar
             epd_draw_line(cx - 2, cy - 5 + d, cx + 8, cy + 5 + d, UI_GRAY_BLACK, fb);
             epd_draw_line(cx - 2, cy + 5 + d, cx + 8, cy - 5 + d, UI_GRAY_BLACK, fb);
         }
-#if KIIKO_BOARD_METALIO47
-    } else if(!strcmp(text,"⇧")) {
-        // 标准Shift空心上箭头，不依赖字体包含该符号；大写启用时反白。
-        // Standard hollow Shift arrow without a font glyph; enabled uppercase uses white ink.
-        const int cx=r.x+r.width/2,cy=r.y+r.height/2+(pressed?2:0);
-        const int points[][2]={{0,-16},{-18,1},{-7,1},{-7,15},{7,15},{7,1},{18,1},{0,-16}};
-        for(int d=0;d<2;d++) for(unsigned i=1;i<sizeof(points)/sizeof(points[0]);i++)
-            epd_draw_line(cx+points[i-1][0]+d,cy+points[i-1][1],cx+points[i][0]+d,cy+points[i][1],dark?UI_GRAY_WHITE:UI_GRAY_BLACK,fb);
-#else
-#endif
     } else ui_text_fixed_vc(fb, r.x + r.width / 2, r.y + r.height / 2 + (pressed ? 2 : 0), px, text, EPD_DRAW_ALIGN_CENTER, dark);
 }
 static size_t visible(size_t start, EpdRect boxes[5], int top) {
@@ -250,11 +644,7 @@ void ui_keyboard_draw(uint8_t *fb, int top) {
             key_paint(fb, rect(536, 336, 56, 68, top), "重输", 21, false, true);
             key_paint(fb, rect(600, 336, 56, 68, top), "⌫", 28, false, true);
         } else {
-#if KIIKO_BOARD_METALIO47
-            key_paint(fb, rect(24, 336, 80, 68, top), "⇧", 30, s_upper, true);
-#else
             key_paint(fb, rect(24, 336, 80, 68, top), s_upper ? "A" : "a", 30, s_upper, true);
-#endif
             key_paint(fb, rect(578, 336, 82, 68, top), "⌫", 31, false, true);
         }
     } else {
@@ -393,12 +783,6 @@ bool ui_keyboard_press(int x, int y, int top, int64_t now_ms) {
     ui_keyboard_draw(NULL, top); s_probe = false;
     if (!s_key_clip.width) return false;
     s_pressed_area = s_key_clip; s_pressed = true;
-#if KIIKO_BOARD_METALIO47
-    // 有效按下只发一次异步马达脉冲，沿用S31触摸振动开关；松手不重复。
-    // One asynchronous S31 motor click per valid press, respecting the touch-haptic setting.
-    (void)metalio_haptic_click();
-#else
-#endif
     feedback_dirty(s_pressed_area); return true;
 }
 void ui_keyboard_hold_cancel(void) { s_delete_hold = false; }
@@ -425,10 +809,6 @@ ui_keyboard_result_t ui_keyboard_hold_tick(bool held, int x, int y, int64_t now_
     ui_keyboard_result_t result = ui_keyboard_tap(s_delete_area.x + s_delete_area.width / 2,
         s_delete_area.y + s_delete_area.height / 2, s_delete_top, now_ms);
     if (result == UI_KEYBOARD_NONE) ui_keyboard_hold_cancel();
-#if KIIKO_BOARD_METALIO47
-    else (void)metalio_haptic_click();
-#else
-#endif
     return result;
 }
 
@@ -507,3 +887,4 @@ ui_keyboard_update_t ui_keyboard_update(uint8_t *fb, int top, EpdRect field, int
     s_feedback_area = (EpdRect){0}; s_dirty = 0;
     return update;
 }
+#endif

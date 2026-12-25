@@ -9,6 +9,7 @@
  * Frozen: never overwrite the running partition or switch boot slots before validation completes.
  */
 #include "ota_update.h"
+#include "ui_lang.h"
 #include "kiiko_board_config.h"
 
 #include <stdio.h>
@@ -54,31 +55,31 @@ esp_err_t pico_ota_inspect(const char *path, pico_ota_info_t *info) {
     memset(info, 0, sizeof(*info));
     const esp_app_desc_t *running_desc = esp_app_get_description();
     if (!copy_field(info->current_version, sizeof(info->current_version), running_desc->version,
-                    sizeof(running_desc->version))) snprintf(info->current_version, sizeof(info->current_version), "未知");
+                    sizeof(running_desc->version))) snprintf(info->current_version, sizeof(info->current_version), VI("Không rõ", "未知"));
 
     struct stat file_stat = {0};
     if (stat(path, &file_stat) != 0) {
-        set_message(info->message, sizeof(info->message), "TF 卡根目录未找到固件升级包");
+        set_message(info->message, sizeof(info->message), VI("Không thấy gói cập nhật ở thư mục gốc thẻ TF", "TF 卡根目录未找到固件升级包"));
         return ESP_ERR_NOT_FOUND;
     }
     if (file_stat.st_size <= 0) {
-        set_message(info->message, sizeof(info->message), "升级包为空");
+        set_message(info->message, sizeof(info->message), VI("Tệp cập nhật bị rỗng", "升级包为空"));
         return ESP_ERR_INVALID_SIZE;
     }
 
     const esp_partition_t *target = esp_ota_get_next_update_partition(NULL);
     if (!target) {
-        set_message(info->message, sizeof(info->message), "当前固件没有可用的 OTA 分区");
+        set_message(info->message, sizeof(info->message), VI("Không có phân vùng OTA trống", "当前固件没有可用的 OTA 分区"));
         return ESP_ERR_NOT_SUPPORTED;
     }
     if ((size_t)file_stat.st_size > target->size) {
-        set_message(info->message, sizeof(info->message), "升级包超过固件分区容量");
+        set_message(info->message, sizeof(info->message), VI("Gói cập nhật vượt quá dung lượng phân vùng", "升级包超过固件分区容量"));
         return ESP_ERR_INVALID_SIZE;
     }
 
     FILE *file = fopen(path, "rb");
     if (!file) {
-        set_message(info->message, sizeof(info->message), "升级包无法读取");
+        set_message(info->message, sizeof(info->message), VI("Không đọc được gói cập nhật", "升级包无法读取"));
         return ESP_FAIL;
     }
     esp_image_header_t header = {0};
@@ -87,7 +88,7 @@ esp_err_t pico_ota_inspect(const char *path, pico_ota_info_t *info) {
     fclose(file);
     if (err != ESP_OK) {
 #if KIIKO_BOARD_METALIO47
-        set_message(info->message, sizeof(info->message), "升级包不是有效的 Mstupid S31 固件");
+        set_message(info->message, sizeof(info->message), "Không phải firmware Mstupid S31 hợp lệ");
 #else
         set_message(info->message, sizeof(info->message), "升级包不是有效的 kiikoread 固件");
 #endif
@@ -101,7 +102,7 @@ esp_err_t pico_ota_inspect(const char *path, pico_ota_info_t *info) {
         !copy_field(candidate_project, sizeof(candidate_project), candidate.project_name,
                     sizeof(candidate.project_name)) || strcmp(current_project, candidate_project) != 0) {
 #if KIIKO_BOARD_METALIO47
-        set_message(info->message, sizeof(info->message), "升级包不属于当前 Mstupid S31 固件");
+        set_message(info->message, sizeof(info->message), "Gói cập nhật không thuộc Mstupid S31");
 #else
         set_message(info->message, sizeof(info->message), "升级包不属于当前 kiikoread 固件");
 #endif
@@ -109,17 +110,17 @@ esp_err_t pico_ota_inspect(const char *path, pico_ota_info_t *info) {
     }
     if (!copy_field(info->candidate_version, sizeof(info->candidate_version), candidate.version,
                     sizeof(candidate.version))) {
-        set_message(info->message, sizeof(info->message), "升级包版本信息无效");
+        set_message(info->message, sizeof(info->message), VI("Thông tin phiên bản không hợp lệ", "升级包版本信息无效"));
         return ESP_ERR_INVALID_RESPONSE;
     }
     if (strcmp(info->current_version, info->candidate_version) == 0) {
-        set_message(info->message, sizeof(info->message), "升级包与当前版本相同");
+        set_message(info->message, sizeof(info->message), VI("Gói cập nhật trùng phiên bản hiện tại", "升级包与当前版本相同"));
         return ESP_ERR_INVALID_STATE;
     }
 
     info->image_size = (size_t)file_stat.st_size;
     info->ready = true;
-    set_message(info->message, sizeof(info->message), "升级包已通过初步检查");
+    set_message(info->message, sizeof(info->message), VI("Gói cập nhật hợp lệ, sẵn sàng cài đặt", "升级包已通过初步检查"));
     return ESP_OK;
 }
 
@@ -133,7 +134,7 @@ esp_err_t pico_ota_install(const char *path, char *message, size_t message_size)
 
     FILE *file = fopen(path, "rb");
     if (!file) {
-        set_message(message, message_size, "升级包无法读取");
+        set_message(message, message_size, VI("Không đọc được gói cập nhật", "升级包无法读取"));
         return ESP_FAIL;
     }
     const esp_partition_t *target = esp_ota_get_next_update_partition(NULL);
@@ -141,7 +142,7 @@ esp_err_t pico_ota_install(const char *path, char *message, size_t message_size)
     err = target ? esp_ota_begin(target, info.image_size, &handle) : ESP_ERR_NOT_FOUND;
     if (err != ESP_OK) {
         fclose(file);
-        set_message(message, message_size, "无法准备空闲固件分区");
+        set_message(message, message_size, VI("Không chuẩn bị được phân vùng OTA", "无法准备空闲固件分区"));
         return err;
     }
 
@@ -152,7 +153,7 @@ esp_err_t pico_ota_install(const char *path, char *message, size_t message_size)
     if (!buffer) {
         esp_ota_abort(handle);
         fclose(file);
-        set_message(message, message_size, "内存不足，无法开始升级");
+        set_message(message, message_size, VI("Không đủ bộ nhớ để cập nhật", "内存不足，无法开始升级"));
         return ESP_ERR_NO_MEM;
     }
     size_t total = 0;
@@ -173,21 +174,21 @@ esp_err_t pico_ota_install(const char *path, char *message, size_t message_size)
     if (err == ESP_OK && total != info.image_size) err = ESP_ERR_INVALID_SIZE;
     if (err != ESP_OK) {
         esp_ota_abort(handle);
-        set_message(message, message_size, "写入中断，当前版本保持不变");
+        set_message(message, message_size, VI("Ghi firmware bị gián đoạn, giữ nguyên bản cũ", "写入中断，当前版本保持不变"));
         return err;
     }
 
     err = esp_ota_end(handle);
     if (err != ESP_OK) {
-        set_message(message, message_size, "固件完整性校验失败");
+        set_message(message, message_size, VI("Kiểm tra toàn vẹn firmware thất bại", "固件完整性校验失败"));
         return err;
     }
     err = esp_ota_set_boot_partition(target);
     if (err != ESP_OK) {
-        set_message(message, message_size, "无法切换到新固件");
+        set_message(message, message_size, VI("Không chuyển được sang phân vùng mới", "无法切换到新固件"));
         return err;
     }
-    set_message(message, message_size, "安装完成，即将重新启动");
+    set_message(message, message_size, VI("Cài xong! Máy sẽ khởi động lại", "安装完成，即将重新启动"));
     ESP_LOGI(TAG, "OTA image %s (%u bytes) written to %s", info.candidate_version,
              (unsigned)info.image_size, target->label);
     return ESP_OK;

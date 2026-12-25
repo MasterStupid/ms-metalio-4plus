@@ -9,6 +9,7 @@
  * Frozen: Never execute scripts or load resources; bound output and release temporary allocations on failure.
  */
 #include "html_text.h"
+#include "vi_nfc.h"
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -528,8 +529,7 @@ static esp_err_t emit(writer_t* w, uint32_t cp) {
         w->run_start = w->text.len - w->start;
         w->run_slot = w->family;
     }
-    memcpy(w->text.utf8 + w->text.len, bytes, n);
-    w->text.len += n;
+    vi_nfc_append_utf8(w->text.utf8, &w->text.len, w->start + w->run_start, bytes, n);
     return ESP_OK;
 }
 

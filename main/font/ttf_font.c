@@ -832,7 +832,11 @@ bool ttf_font_is_builtin(void) {
 const char* ttf_font_display_name(void) {
     static char name[TTF_FONT_NAME_MAX];
     const char* path = s_slots[TTF_FONT_SLOT_SYSTEM].f_path;
+#if KIIKO_BOARD_METALIO47
+    if (ttf_font_is_builtin() || ttf_font_path_is_builtin(path)) return "Be Vietnam Pro (mặc định)";
+#else
     if (ttf_font_is_builtin() || ttf_font_path_is_builtin(path)) return "思源黑体（内建）";
+#endif
     if (path[0] == '\0') return "";
     font_stem(path, name, sizeof(name));
     return ttf_font_localized_name(name);
@@ -843,7 +847,7 @@ const char* ttf_font_localized_name(const char* stem) {
 #if KIIKO_BOARD_METALIO47
     const char *online=online_font_catalog_name(stem);
     if(online)return online;
-#endif
+#else
     if (!strcasecmp(stem, "Song")) return "思源宋体";
     if (!strcasecmp(stem, "Hei")) return "思源黑体";
     if (!strcasecmp(stem, "Kai")) return "思源楷体";
@@ -852,6 +856,7 @@ const char* ttf_font_localized_name(const char* stem) {
     if (!strcasecmp(stem, "KingHwa")) return "京华老宋";
     if (!strcasecmp(stem, "ChillKai")) return "寒蝉正楷";
     if (!strcasecmp(stem, "CangErYunHei05")) return "仓耳云黑05";
+#endif
     return stem;
 }
 

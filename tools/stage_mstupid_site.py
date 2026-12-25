@@ -145,10 +145,10 @@ def stage(output: Path, package_dir: Path | None = None, usb_zip: Path | None = 
             break
 
     # Primary OTA feed (root)
-    ota_notes = f"Mstupid {version} for Metalio E-Ink 4 Plus (ESP32-S31)"
+    ota_notes = f"Mstupid {version} — Tối ưu tiếng Việt (Be Vietnam Pro, Telex, NFC, UTC+7)"
     ota_feed_src = package_dir / "mstupid-s31-update.json"
     if ota_feed_src.is_file():
-        ota_notes = json.loads(ota_feed_src.read_text(encoding="utf-8")).get("notes", ota_notes)
+        ota_notes = json.loads(ota_feed_src.read_text(encoding="utf-8")).get("notes", "").strip() or ota_notes
 
     ota_feed = {
         "schema": 1,

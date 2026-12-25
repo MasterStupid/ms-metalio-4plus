@@ -136,7 +136,7 @@ def export(build, output, board):
         if '.github.io/' in raw_origin.lower():
             raw_origin = raw_origin.lower()
         ota_origin = raw_origin.rstrip('/') + '/'
-        ota_notes = os.environ.get('MSTUPID_OTA_NOTES', f"Mstupid {identity['version']} for Metalio E-Ink 4 Plus (ESP32-S31)")
+        ota_notes = os.environ.get('MSTUPID_OTA_NOTES', '').strip() or f"Mstupid {identity['version']} — Tối ưu tiếng Việt (Be Vietnam Pro, Telex, NFC, UTC+7)"
         ota_feed = {
             'schema': 1,
             'version': identity['version'],

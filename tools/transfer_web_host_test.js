@@ -98,10 +98,10 @@ async function setup({responses = [], confirmations = [true], mode = 'ap'} = {})
 }
 
 (async () => {
-  assert.match(html, /浏览 TF 卡/);
+  assert.match(html, /Duyệt thẻ nhớ TF/);
   assert.doesNotMatch(html, /图片对比|编辑书架名称/);
   let t = await setup();
-  assert.match(t.nodes.get('storage').textContent, /TF 卡已就绪/);
+  assert.match(t.nodes.get('storage').textContent, /Thẻ TF đã sẵn sàng/);
   assert.equal(t.nodes.get('entries').children.length, 2);
   const folder = t.nodes.get('entries').children[0];
   folder.children[0].children[0].onclick();
@@ -111,36 +111,36 @@ async function setup({responses = [], confirmations = [true], mode = 'ap'} = {})
   const item = t.nodes.get('entries').children[0];
   const rename = item.children[1].children[0];
   rename.onclick();
-  t.nodes.get('editorName').value = '新封面.jpg';
+  t.nodes.get('editorName').value = 'Bìa mới.jpg';
   await t.nodes.get('editorConfirm').onclick();
-  assert.deepEqual(t.state.mutations[0], {action: 'rename', path: 'books/封面.jpg', target: 'books/新封面.jpg'});
+  assert.deepEqual(t.state.mutations[0], {action: 'rename', path: 'books/封面.jpg', target: 'books/Bìa mới.jpg'});
   t.nodes.get('newFolder').onclick();
-  t.nodes.get('editorName').value = '新目录';
+  t.nodes.get('editorName').value = 'Thư mục mới';
   await t.nodes.get('editorConfirm').onclick();
-  assert.deepEqual(t.state.mutations[1], {action: 'mkdir', path: 'books', target: 'books/新目录'});
+  assert.deepEqual(t.state.mutations[1], {action: 'mkdir', path: 'books', target: 'books/Thư mục mới'});
   item.children[1].children[1].onclick();
-  t.nodes.get('editorName').value = '封面副本.jpg';
+  t.nodes.get('editorName').value = 'Bìa bản sao.jpg';
   await t.nodes.get('editorConfirm').onclick();
-  assert.deepEqual(t.state.mutations[2], {action: 'copy', path: 'books/封面.jpg', target: 'books/封面副本.jpg'});
+  assert.deepEqual(t.state.mutations[2], {action: 'copy', path: 'books/封面.jpg', target: 'books/Bìa bản sao.jpg'});
   item.children[1].children[2].onclick();
   await t.nodes.get('editorConfirm').onclick();
   assert.deepEqual(t.state.mutations[3], {action: 'delete', path: 'books/封面.jpg'});
   for (const [kind, name, endpoint] of [
-    ['book', '海边的信.epub', '/upload'],
-    ['font', '思源宋体.otf', '/font-upload'],
-    ['picture', '封面.jpeg', '/image-upload'],
+    ['book', 'Đắc Nhân Tâm.epub', '/upload'],
+    ['font', 'Literata-Regular.ttf', '/font-upload'],
+    ['picture', 'Ảnh bìa.jpeg', '/image-upload'],
   ]) {
     const section = t.sections.find(s => s.dataset.kind === kind);
     section.input.files = [{name, size: 1200000}];
     await section.send.onclick();
     assert.match(t.state.sent.at(-1).url, new RegExp('^' + endpoint));
-    assert.match(section.result.textContent, /已保存/);
-    assert.match(section.result.textContent, /400 KB\/s · 已用 3.0 秒/);
-    const sent=section.result.history.findIndex(text=>text.startsWith('等待设备确认'));
-    const saved=section.result.history.findIndex(text=>text.startsWith('已保存'));
+    assert.match(section.result.textContent, /Đã lưu/);
+    assert.match(section.result.textContent, /400 KB\/s · Đã dùng 3.0 giây/);
+    const sent=section.result.history.findIndex(text=>text.startsWith('Đang chờ máy xác nhận'));
+    const saved=section.result.history.findIndex(text=>text.startsWith('Đã lưu'));
     assert(sent>=0&&saved>sent);
-    assert.match(section.result.history[sent], /600 KB\/s · 已用 2.0 秒/);
-    assert(section.result.history.some(text=>text.startsWith('等待设备确认')&&text.endsWith('400 KB/s · 已用 3.0 秒')));
+    assert.match(section.result.history[sent], /600 KB\/s · Đã dùng 2.0 giây/);
+    assert(section.result.history.some(text=>text.startsWith('Đang chờ máy xác nhận')&&text.endsWith('400 KB/s · Đã dùng 3.0 giây')));
     assert.equal(t.state.timers.size,0);
   }
   for(const response of [{failure:'error'},{failure:'abort'},{status:200,raw:'invalid JSON'}]){
@@ -149,34 +149,33 @@ async function setup({responses = [], confirmations = [true], mode = 'ap'} = {})
     section.input.files=[{name:'test.ttf',size:1200000}];
     await section.send.onclick();
     assert.equal(t.state.timers.size,0);
-    assert(!section.result.textContent.startsWith('已保存'));
+    assert(!section.result.textContent.startsWith('Đã lưu'));
     assert(!section.send.disabled&&!section.input.disabled);
   }
-  t = await setup({responses: [{status: 409, body: {error: '同名文件已存在'}}, {status: 200, body: {ok: true}}]});
-  t.sections[2].input.files = [{name: '同名.png', size: 100}];
+  t = await setup({responses: [{status: 409, body: {error: 'File trùng tên đã tồn tại'}}, {status: 200, body: {ok: true}}]});
+  t.sections[2].input.files = [{name: 'trung-ten.png', size: 100}];
   await t.sections[2].send.onclick();
   assert.match(t.state.sent[1].url, /overwrite=1/);
-  // 热点/已有 WiFi 共用入口，目录目标与多文件串行上传保持一致。
   // AP/STA share the same entry, directory target and serial multi-file uploads.
   for (const mode of ['ap', 'sta']) {
     t = await setup({mode});
     assert.equal(t.nodes.get('signatureText').value,'慢慢阅读');
-    t.nodes.get('signatureText').value='我的 Pico';await t.nodes.get('signatureSave').onclick();assert.equal(t.state.signature,'我的 Pico');
+    t.nodes.get('signatureText').value='Đọc sách Mstupid';await t.nodes.get('signatureSave').onclick();assert.equal(t.state.signature,'Đọc sách Mstupid');
     t.nodes.get('signatureText').value='';await t.nodes.get('signatureSave').onclick();assert.equal(t.state.signature,'');
-    t.nodes.get('signatureText').value='字'.repeat(32);await t.nodes.get('signatureSave').onclick();assert.equal(t.state.signatures.length,2);
+    t.nodes.get('signatureText').value='ữ'.repeat(32);await t.nodes.get('signatureSave').onclick();assert.equal(t.state.signatures.length,2);
 
     const generic = t.sections.find(s => s.dataset.kind === 'file');
-    generic.input.files = [{name: 'README', size: 0}, {name: '升级 包%+#.bin', size: 32}, {name: '.env', size: 17}];
+    generic.input.files = [{name: 'README', size: 0}, {name: 'Cập nhật %+#.bin', size: 32}, {name: '.env', size: 17}];
     await generic.send.onclick();
     assert.equal(t.state.sent.length, 3);
-    assert.deepEqual(t.state.sent.map(s => new URL('http://pico' + s.url).searchParams.get('path')), ['README', '升级 包%+#.bin', '.env']);
-    assert.match(generic.result.textContent, /已保存 3 个文件到 \/$/);
+    assert.deepEqual(t.state.sent.map(s => new URL('http://pico' + s.url).searchParams.get('path')), ['README', 'Cập nhật %+#.bin', '.env']);
+    assert.match(generic.result.textContent, /Đã lưu 3 file vào \/$/);
     t.nodes.get('entries').children[0].children[0].children[0].onclick();
     await flush(); await flush();
-    generic.input.files = [{name: '文件 没有扩展名', size: 100}];
+    generic.input.files = [{name: 'Tài liệu tiếng Việt', size: 100}];
     await generic.send.onclick();
-    assert.equal(new URL('http://pico' + t.state.sent.at(-1).url).searchParams.get('path'), 'books/文件 没有扩展名');
-    assert.match(generic.result.textContent, /已保存 \/books\/文件 没有扩展名/);
+    assert.equal(new URL('http://pico' + t.state.sent.at(-1).url).searchParams.get('path'), 'books/Tài liệu tiếng Việt');
+    assert.match(generic.result.textContent, /Đã lưu \/books\/Tài liệu tiếng Việt/);
   }
   for(const response of [{failure:'error'},{failure:'abort'},{status:200,raw:'invalid JSON'}]){
     t=await setup({responses:[response]});
@@ -184,20 +183,20 @@ async function setup({responses = [], confirmations = [true], mode = 'ap'} = {})
     section.input.files=[{name:'test.ttf',size:1200000}];
     await section.send.onclick();
     assert.equal(t.state.timers.size,0);
-    assert(!section.result.textContent.startsWith('已保存'));
+    assert(!section.result.textContent.startsWith('Đã lưu'));
     assert(!section.send.disabled&&!section.input.disabled);
   }
-  t = await setup({responses: [{status: 409, body: {error: '同名文件已存在'}}, {status: 200, body: {ok: true}}]});
+  t = await setup({responses: [{status: 409, body: {error: 'File trùng tên đã tồn tại'}}, {status: 200, body: {ok: true}}]});
   const generic = t.sections.find(s => s.dataset.kind === 'file');
-  generic.input.files = [{name: '升级.bin', size: 32}];
+  generic.input.files = [{name: 'update.bin', size: 32}];
   await generic.send.onclick();
   assert.match(t.state.sent[1].url, /^\/file-upload\?path=.+&overwrite=1$/);
   t = await setup({mode: 'sta'});
   assert.equal(t.nodes.get('entries').children.length, 2);
   t.nodes.get('entries').children[1].children[1].children[1].onclick();
-  t.nodes.get('editorName').value = 'readme 副本.txt';
+  t.nodes.get('editorName').value = 'readme (bản sao).txt';
   await t.nodes.get('editorConfirm').onclick();
-  assert.deepEqual(t.state.mutations[0], {action: 'copy', path: 'readme.txt', target: 'readme 副本.txt'});
+  assert.deepEqual(t.state.mutations[0], {action: 'copy', path: 'readme.txt', target: 'readme (bản sao).txt'});
   t.nodes.get('wallpaperFile').files = [{name: 'photo.heic', size: 3000000}];
   t.nodes.get('wallpaperFile').onchange();
   await flush();
@@ -211,7 +210,7 @@ async function setup({responses = [], confirmations = [true], mode = 'ap'} = {})
   const afterDrag = vm.runInContext('[cropX,cropY]', t.context);
   assert.notDeepEqual(afterDrag, beforeDrag);
   await t.nodes.get('wallpaperSend').onclick();
-  assert.match(t.state.sent.at(-1).url, /^\/image-upload\?name=pico-wallpaper-.+&wallpaper=1$/);
-  assert.match(t.nodes.get('wallpaperResult').textContent, /已设为壁纸锁屏/);
+  assert.match(t.state.sent.at(-1).url, /^\/image-upload\?name=mstupid-wallpaper-.+&wallpaper=1$/);
+  assert.match(t.nodes.get('wallpaperResult').textContent, /Đã đặt làm hình nền khóa màn hình/);
   console.log('transfer web interaction tests passed');
 })().catch(error => { console.error(error); process.exitCode = 1; });

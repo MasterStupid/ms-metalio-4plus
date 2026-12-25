@@ -15,6 +15,7 @@
  */
 #if KIIKO_BOARD_METALIO47
 #include "metalio_hw.h"
+#include "../ui_lang.h"
 #endif
 #include "ui_avatar.h"
 #include "book_cover_jobs.h"
@@ -108,7 +109,7 @@ static int files_nav_hit(uint16_t x,uint16_t y) {
     return ui_nav_hit(x,y);
 }
 
-static const char *const names[] = {"书籍", "图片", "字体", "TF 卡目录"};
+static const char *const names[] = {VI("Sách", "书籍"), VI("Ảnh", "图片"), VI("Font", "字体"), VI("Thư mục thẻ TF", "TF 卡目录")};
 static const char *folder_root(int folder) {
     if (folder == 0) return app_settings_books_dir();
     if (folder == 1) return "/sdcard/pictures";
@@ -138,7 +139,7 @@ static int file_pager_pages(void) {
     return s_count?1+(s_count-1)/rows:1;
 }
 static void draw_file_pager(uint8_t *fb) {
-    char label[48];snprintf(label,sizeof(label),"第 %d 页 · 共 %d 页",s_page+1,file_pager_pages());
+    char label[48];snprintf(label,sizeof(label),VI("Trang %d / %d", "第 %d 页 · 共 %d 页"),s_page+1,file_pager_pages());
     ui_pager_draw_at(fb,label,s_page,file_pager_pages(),false,s_pager_pressed,file_pager_top());
 }
 static app_redraw_t file_pager_paint(app_ctx_t *ctx) {
@@ -236,8 +237,8 @@ static esp_err_t copy_selected_item(char out_name[128]) {
     memcpy(stem, name, stem_len); stem[stem_len] = 0;
     const char *ext = dot && dot != name ? dot : "";
     for (int number = 1; number < 100; ++number) {
-        int used = number == 1 ? snprintf(candidate, sizeof(candidate), "%s 副本%s", stem, ext) :
-            snprintf(candidate, sizeof(candidate), "%s 副本 %d%s", stem, number, ext);
+        int used = number == 1 ? snprintf(candidate, sizeof(candidate), VI("%s (bản sao)%s", "%s 副本%s"), stem, ext) :
+            snprintf(candidate, sizeof(candidate), VI("%s (bản sao %d)%s", "%s 副本 %d%s"), stem, number, ext);
         if (used < 0 || used >= (int)sizeof(candidate)) return ESP_ERR_INVALID_SIZE;
         if (!sibling_path(candidate, destination)) return ESP_ERR_INVALID_ARG;
         struct stat exists;
@@ -370,30 +371,30 @@ static void leave_move(bool changed) {
 static app_redraw_t move_selected(void) {
     read_pico_sd_get_info(&s_sd);
     if (!s_sd.mounted) {
-        snprintf(s_message, sizeof(s_message), "TF 卡不可用"); return APP_REDRAW_PAGE;
+        snprintf(s_message, sizeof(s_message), VI("Thẻ nhớ TF chưa sẵn sàng", "TF 卡不可用")); return APP_REDRAW_PAGE;
     }
     char destination[288];
     int path_len = snprintf(destination, sizeof(destination), "%s/%s", s_dir, file_item_name(&s_selected));
     if (path_len < 0 || (size_t)path_len >= sizeof(destination)) {
-        snprintf(s_message, sizeof(s_message), "目标路径过长"); return APP_REDRAW_PAGE;
+        snprintf(s_message, sizeof(s_message), VI("Đường dẫn đích quá dài", "目标路径过长")); return APP_REDRAW_PAGE;
     }
     if (!strcmp(destination, s_selected.path)) {
-        snprintf(s_message, sizeof(s_message), "已在此文件夹"); return APP_REDRAW_PAGE;
+        snprintf(s_message, sizeof(s_message), VI("Đã ở sẵn trong thư mục này", "已在此文件夹")); return APP_REDRAW_PAGE;
     }
     if (!moved_settings_fit(s_selected.path, destination)) {
-        snprintf(s_message, sizeof(s_message), "设置路径过长，无法移动"); return APP_REDRAW_PAGE;
+        snprintf(s_message, sizeof(s_message), VI("Đường dẫn quá dài, không thể di chuyển", "设置路径过长，无法移动")); return APP_REDRAW_PAGE;
     }
     esp_err_t err = file_tree_move(s_selected.path, destination);
     if (err != ESP_OK) {
-        snprintf(s_message, sizeof(s_message), err == ESP_ERR_INVALID_STATE ? "目标已有同名项目" :
-                 err == ESP_ERR_INVALID_ARG ? "不能移入自身文件夹" : "移动失败，请检查 TF 卡");
+        snprintf(s_message, sizeof(s_message), err == ESP_ERR_INVALID_STATE ? VI("Thư mục đích đã có tệp trùng tên", "目标已有同名项目") :
+                 err == ESP_ERR_INVALID_ARG ? VI("Không thể chuyển vào chính thư mục này", "不能移入自身文件夹") : VI("Di chuyển lỗi, kiểm tra thẻ TF", "移动失败，请检查 TF 卡"));
         return APP_REDRAW_PAGE;
     }
     sync_moved_settings(s_selected.path, destination);
     notify_moved_tree(s_selected.path, destination, 0);
     book_store_notify_changed();
     leave_move(true);
-    snprintf(s_message, sizeof(s_message), "移动完成");
+    snprintf(s_message, sizeof(s_message), VI("Đã di chuyển xong", "移动完成"));
     return APP_REDRAW_PAGE;
 }
 
@@ -421,10 +422,10 @@ static void scan_folder(int folder) {
     s_count = s_page = 0;
     s_message[0] = 0;
     read_pico_sd_get_info(&s_sd);
-    if (!s_sd.mounted) { snprintf(s_message, sizeof(s_message), "TF 卡尚未挂载"); return; }
+    if (!s_sd.mounted) { snprintf(s_message, sizeof(s_message), VI("Chưa gắn thẻ nhớ TF", "TF 卡尚未挂载")); return; }
     const char *root = folder_root(folder);
     DIR *dir = opendir(root);
-    if (!dir) { snprintf(s_message, sizeof(s_message), "目录不存在：%.60s", root); return; }
+    if (!dir) { snprintf(s_message, sizeof(s_message), VI("Thư mục không tồn tại: %.60s", "目录不存在：%.60s"), root); return; }
     struct dirent *entry;
     while (s_count < FILE_MAX && (entry = readdir(dir))) {
         if (entry->d_name[0] == '.' || !strncmp(entry->d_name, "._", 2)) continue;
@@ -479,7 +480,7 @@ static void file_icon(uint8_t *fb, int x, int y, bool folder) {
 }
 
 static void file_detail(char *dst, size_t cap, const file_item_t *item) {
-    if (item->is_dir) snprintf(dst, cap, "文件夹");
+    if (item->is_dir) snprintf(dst, cap, VI("Thư mục", "文件夹"));
     else if (item->size >= 1024 * 1024) snprintf(dst, cap, "%.1f MB", item->size / 1048576.0);
     else if (item->size >= 1024) snprintf(dst, cap, "%.1f KB", item->size / 1024.0);
     else snprintf(dst, cap, "%lld B", (long long)item->size);
@@ -509,7 +510,7 @@ static void fit_name(char *name, int px, int width) {
 
 static void editor_start(void) {
     if (strlen(file_item_name(&s_selected)) >= sizeof(s_editor)) {
-        snprintf(s_message, sizeof(s_message), "名称过长，无法在设备上编辑");
+        snprintf(s_message, sizeof(s_message), VI("Tên quá dài, không sửa được trên máy", "名称过长，无法在设备上编辑"));
         return;
     }
     copy_utf8(s_editor, sizeof(s_editor), file_item_name(&s_selected));
@@ -550,12 +551,12 @@ static void render_actions(uint8_t *fb) {
     if (s_message[0]) ui_text(fb, 50, 608+offset, 20, s_message, EPD_DRAW_ALIGN_LEFT, false);
     if (s_delete_confirm) {
         ui_text_vc(fb, 342, 712+offset, s_selected.is_dir ? 23 : 28,
-                   s_selected.is_dir ? "将删除文件夹内所有内容，无法恢复" : "删除后无法恢复，是否继续？",
+                   s_selected.is_dir ? VI("Sẽ xoá toàn bộ nội dung thư mục, không hoàn tác", "将删除文件夹内所有内容，无法恢复") : VI("Xoá xong không thể khôi phục. Tiếp tục?", "删除后无法恢复，是否继续？"),
                    EPD_DRAW_ALIGN_CENTER, false);
-        ui_draw_button(fb, (EpdRect){50, 788+offset, 278, 76}, "取消", false);
-        ui_draw_button(fb, (EpdRect){356, 788+offset, 278, 76}, "确认删除", true);
+        ui_draw_button(fb, (EpdRect){50, 788+offset, 278, 76}, VI("Huỷ", "取消"), false);
+        ui_draw_button(fb, (EpdRect){356, 788+offset, 278, 76}, VI("Xác nhận xoá", "确认删除"), true);
     } else {
-        static const char *labels[] = {"重命名", "复制", "移动", "删除"};
+        static const char *labels[] = {VI("Đổi tên", "重命名"), VI("Sao chép", "复制"), VI("Di chuyển", "移动"), VI("Xoá", "删除")};
         for (int i = 0; i < 4; ++i) {
             EpdRect button = {40 + (i % 2) * 312, 648 + (i / 2) * 122, 292, 100};
             ui_fill_round_rect(fb, button, 20, 0xe8);
@@ -563,18 +564,18 @@ static void render_actions(uint8_t *fb) {
             ui_text_vc(fb, button.x + button.width / 2, button.y + 50, 25,
                        labels[i], EPD_DRAW_ALIGN_CENTER, false);
         }
-        ui_text_vc(fb, 342, 900+offset, 20, "长按文件或文件夹打开操作", EPD_DRAW_ALIGN_CENTER, false);
+        ui_text_vc(fb, 342, 900+offset, 20, VI("Nhấn giữ tệp hoặc thư mục để thao tác", "长按文件或文件夹打开操作"), EPD_DRAW_ALIGN_CENTER, false);
         ui_fill_round_rect(fb, (EpdRect){40, 930+offset, 604, 76}, 26, 0xe0);
-        ui_text_vc(fb, 342, 968+offset, 23, "取消", EPD_DRAW_ALIGN_CENTER, false);
+        ui_text_vc(fb, 342, 968+offset, 23, VI("Huỷ", "取消"), EPD_DRAW_ALIGN_CENTER, false);
     }
 }
 
 static void render_rename(uint8_t *fb) {
     ui_nav_back(fb, 36, 79);
-    ui_text_vc(fb, 342, 107, 34, "重命名", EPD_DRAW_ALIGN_CENTER, false);
-    ui_text_vc(fb, 646, 107, 25, "完成", EPD_DRAW_ALIGN_RIGHT, false);
+    ui_text_vc(fb, 342, 107, 34, VI("Đổi tên", "重命名"), EPD_DRAW_ALIGN_CENTER, false);
+    ui_text_vc(fb, 646, 107, 25, VI("Xong", "完成"), EPD_DRAW_ALIGN_RIGHT, false);
     file_rule(fb, 36, 157, 612);
-    ui_text(fb, 36, 202, 22, "文件名", EPD_DRAW_ALIGN_LEFT, false);
+    ui_text(fb, 36, 202, 22, VI("Tên tệp", "文件名"), EPD_DRAW_ALIGN_LEFT, false);
     EpdRect field = {36, 242, 612, 82};
     ui_text_input_draw(fb, &s_editor_input, field, 29, false, s_editor_ext);
     if (s_editor_notice[0]) ui_text_fixed_vc(fb, 36, 510, 22, s_editor_notice, EPD_DRAW_ALIGN_LEFT, false);
@@ -594,11 +595,11 @@ static void storage_amount(char *text,size_t size,uint64_t bytes) {
 static void storage_usage(const read_pico_sd_info_t *info,char *total,size_t total_size,char *usage,size_t usage_size) {
     storage_amount(total,total_size,info->space_valid?info->filesystem_bytes:info->capacity_bytes);
     if (!storage_space_valid(info)) { snprintf(usage,usage_size,info->space_error==ESP_ERR_NOT_FINISHED?
-        "正在统计空间，文件可正常使用":"空间统计暂不可用，请重新进入此页"); return; }
+        VI("Đang tính dung lượng, vẫn dùng tệp bình thường", "正在统计空间，文件可正常使用"):VI("Chưa đọc được dung lượng, hãy mở lại trang", "空间统计暂不可用，请重新进入此页")); return; }
     char used[24],available[24];
     storage_amount(used,sizeof(used),info->filesystem_bytes-info->free_bytes);
     storage_amount(available,sizeof(available),info->free_bytes);
-    snprintf(usage,usage_size,"已用 %s · 可用 %s",used,available);
+    snprintf(usage,usage_size,VI("Đã dùng %s · Trống %s", "已用 %s · 可用 %s"),used,available);
 }
 static void render(app_ctx_t *ctx,uint8_t *fb);
 static void render_content(app_ctx_t *ctx, uint8_t *fb) {
@@ -620,17 +621,17 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
     }
     if (s_folder >= 0) {
         ui_nav_back(fb, 36, 79);
-        ui_text_vc(fb, 342, 107, 34, s_view == FILE_VIEW_MOVE ? "选择目标文件夹" : names[s_folder], EPD_DRAW_ALIGN_CENTER, false);
+        ui_text_vc(fb, 342, 107, 34, s_view == FILE_VIEW_MOVE ? VI("Chọn thư mục đích", "选择目标文件夹") : names[s_folder], EPD_DRAW_ALIGN_CENTER, false);
         char path[144];
-        snprintf(path, sizeof(path), "TF卡%s", folder_root(s_folder) + 7);
+        snprintf(path, sizeof(path), VI("Thẻ TF%s", "TF卡%s"), folder_root(s_folder) + 7);
         ui_text(fb, 36, 172, 20, path, EPD_DRAW_ALIGN_LEFT, false);
         int folders = 0, files = 0;
         for (int i = 0; i < s_count; ++i) s_files[i].is_dir ? ++folders : ++files;
-        char summary[48]; snprintf(summary, sizeof(summary), "%d个文件夹 · %d个文件", folders, files);
+        char summary[48]; snprintf(summary, sizeof(summary), VI("%d thư mục · %d tệp", "%d个文件夹 · %d个文件"), folders, files);
         ui_text(fb, 648, 172, 20, summary, EPD_DRAW_ALIGN_RIGHT, false);
         file_rule(fb, 36, 202, 612);
         if (s_message[0] && s_folder != 3) ui_text(fb, 36, 238, 27, s_message, EPD_DRAW_ALIGN_LEFT, false);
-        else if (!s_count) ui_text(fb, 36, 238, 27, "此目录还没有文件", EPD_DRAW_ALIGN_LEFT, false);
+        else if (!s_count) ui_text(fb, 36, 238, 27, VI("Thư mục này chưa có tệp nào", "此目录还没有文件"), EPD_DRAW_ALIGN_LEFT, false);
         for (int row = 0; row < visible_rows(); ++row) {
             int index = s_page * visible_rows() + row;
             if (index >= s_count) break;
@@ -648,8 +649,8 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             else copy_utf8(detail,sizeof(detail),size);
             fit_name(detail,19,450);
             ui_text(fb, 101, y + 49, 19, detail, EPD_DRAW_ALIGN_LEFT, false);
-            const char *tag = !strcmp(s_files[index].path, app_settings_books_dir()) ? "书籍目录" :
-                              !strcmp(s_files[index].path, app_settings_fonts_dir()) ? "字体目录" : NULL;
+            const char *tag = !strcmp(s_files[index].path, app_settings_books_dir()) ? VI("Thư mục sách", "书籍目录") :
+                              !strcmp(s_files[index].path, app_settings_fonts_dir()) ? VI("Thư mục font", "字体目录") : NULL;
             if (tag) ui_text(fb, 588, y + 35, 18, tag, EPD_DRAW_ALIGN_RIGHT, false);
             ui_text(fb, 640, y + 30, 22, "›", EPD_DRAW_ALIGN_RIGHT, false);
             file_rule(fb, 101, y + 82, 547);
@@ -657,28 +658,28 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         if (s_folder == 3 || s_view == FILE_VIEW_MOVE) {
             ui_draw_control_frame(fb, file_action_rect(0), 8, UI_GRAY_BLACK);
             ui_draw_control_frame(fb, file_action_rect(1), 8, UI_GRAY_BLACK);
-            ui_text(fb, 182, file_action_rect(0).y+22, 24, s_view == FILE_VIEW_MOVE ? "取消移动" : "设为书籍目录", EPD_DRAW_ALIGN_CENTER, false);
-            ui_text(fb, 501, file_action_rect(1).y+22, 24, s_view == FILE_VIEW_MOVE ? "移动到此处" : "设为字体目录", EPD_DRAW_ALIGN_CENTER, false);
+            ui_text(fb, 182, file_action_rect(0).y+22, 24, s_view == FILE_VIEW_MOVE ? VI("Huỷ di chuyển", "取消移动") : VI("Đặt làm thư mục sách", "设为书籍目录"), EPD_DRAW_ALIGN_CENTER, false);
+            ui_text(fb, 501, file_action_rect(1).y+22, 24, s_view == FILE_VIEW_MOVE ? VI("Chuyển vào đây", "移动到此处") : VI("Đặt làm thư mục font", "设为字体目录"), EPD_DRAW_ALIGN_CENTER, false);
             if (s_message[0]) ui_text(fb, 36, file_message_top(), 22, s_message, EPD_DRAW_ALIGN_LEFT, false);
         }
     } else {
-        ui_text(fb, 36, 91, 52, "文件", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 36, 91, 52, VI("Tệp", "文件"), EPD_DRAW_ALIGN_LEFT, false);
         EpdRect storage = storage_card_rect();
         ui_fill_round_rect(fb, storage, 24, UI_GRAY_WHITE);
         file_card_border(fb, storage, 24);
-        ui_text(fb, 58, 188, 27, "存储卡", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 58, 188, 27, VI("Thẻ nhớ", "存储卡"), EPD_DRAW_ALIGN_LEFT, false);
         char total[32], usage[80];
         if (s_sd.mounted) {
             storage_usage(&s_sd,total,sizeof(total),usage,sizeof(usage));
         } else if (sd_needs_format()) {
             // 卡在但读不了：说清是文件系统的问题，并给出可点的出路。
             // Present but unreadable: say the filesystem is the problem and offer the way out.
-            snprintf(total, sizeof(total), "需要格式化");
+            snprintf(total, sizeof(total), VI("Cần định dạng", "需要格式化"));
             snprintf(usage, sizeof(usage), "%s", s_sd_notice[0] ? s_sd_notice
-                     : (s_sd_format_confirm ? "将清空卡内全部数据，再点确认" : "格式化可能可以解决此问题"));
+                     : (s_sd_format_confirm ? VI("Sẽ xoá sạch thẻ nhớ, chạm lần nữa để xác nhận", "将清空卡内全部数据，再点确认") : VI("Định dạng lại có thể khắc phục lỗi thẻ", "格式化可能可以解决此问题")));
         } else {
-            snprintf(total, sizeof(total), "未挂载");
-            snprintf(usage, sizeof(usage), "请检查 TF 卡");
+            snprintf(total, sizeof(total), VI("Chưa gắn", "未挂载"));
+            snprintf(usage, sizeof(usage), VI("Kiểm tra lại thẻ TF", "请检查 TF 卡"));
         }
         ui_text(fb, 624, 191, 21, total, EPD_DRAW_ALIGN_RIGHT, false);
         ui_text(fb, 58, 231, 19, usage, EPD_DRAW_ALIGN_LEFT, false);
@@ -688,9 +689,9 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             capacity.width = (int)((s_sd.filesystem_bytes - s_sd.free_bytes) * 566 / s_sd.filesystem_bytes);
             if (capacity.width > 0) ui_fill_round_rect(fb, capacity, 3, 0x68);
         }
-        ui_text(fb, 42, 308, 21, "传输文件", EPD_DRAW_ALIGN_LEFT, false);
-        static const char *const methods[] = {"WiFi传输", "热点传输", "USB传输"};
-        static const char *const details[] = {"同一网络", "连接设备热点", "连接电脑"};
+        ui_text(fb, 42, 308, 21, VI("Truyền tệp", "传输文件"), EPD_DRAW_ALIGN_LEFT, false);
+        static const char *const methods[] = {VI("Truyền Wi-Fi", "WiFi传输"), VI("Điểm phát Wi-Fi", "热点传输"), VI("Cáp USB", "USB传输")};
+        static const char *const details[] = {VI("Cùng mạng Wi-Fi", "同一网络"), VI("Phát Wi-Fi trực tiếp", "连接设备热点"), VI("Kết nối máy tính", "连接电脑")};
         for (int i = 0; i < 3; ++i) {
             EpdRect card = home_transfer_rect(i);
             ui_fill_round_rect(fb, card, 20, UI_GRAY_WHITE);
@@ -700,11 +701,11 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             ui_text_vc(fb, card.x + card.width / 2, card.y + 75, 19, details[i],
                        EPD_DRAW_ALIGN_CENTER, false);
         }
-        char summary[48]; snprintf(summary, sizeof(summary), "根目录 · %d 项", s_count);
+        char summary[48]; snprintf(summary, sizeof(summary), VI("Thư mục gốc · %d mục", "根目录 · %d 项"), s_count);
         ui_text(fb, 36, 482, 21, summary, EPD_DRAW_ALIGN_LEFT, false);
         ui_fill_round_rect(fb, (EpdRect){537, 458, 111, 50}, 23, UI_GRAY_WHITE);
         ui_draw_control_frame(fb, (EpdRect){537, 458, 111, 50}, 23, 0x70);
-        ui_text_vc(fb, 592, 483, 19, "名称 ↑", EPD_DRAW_ALIGN_CENTER, false);
+        ui_text_vc(fb, 592, 483, 19, VI("Tên A-Z", "名称 ↑"), EPD_DRAW_ALIGN_CENTER, false);
         int first = s_page * root_rows();
         int rows = s_count - first;
         if (rows > root_rows()) rows = root_rows();
@@ -712,7 +713,7 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         EpdRect list = {36, 520, 612, root_rows() * 91};
         ui_fill_round_rect(fb, list, 24, UI_GRAY_WHITE);
         file_card_border(fb, list, 24);
-        if (!s_count) ui_text_vc(fb, 342, 565, 22, s_message[0] ? s_message : "根目录为空", EPD_DRAW_ALIGN_CENTER, false);
+        if (!s_count) ui_text_vc(fb, 342, 565, 22, s_message[0] ? s_message : VI("Thư mục gốc đang trống", "根目录为空"), EPD_DRAW_ALIGN_CENTER, false);
         for (int row = 0; row < root_rows(); ++row) {
             int index = first + row;
             if (index >= s_count) break;
@@ -828,7 +829,7 @@ static app_redraw_t on_tick(app_ctx_t *ctx) {
 
 static void open_selected(app_ctx_t *ctx) {
     const char *ext = strrchr(file_item_name(&s_selected), '.');
-    if (!ext) { snprintf(s_message, sizeof(s_message), "没有可用的打开方式"); return; }
+    if (!ext) { snprintf(s_message, sizeof(s_message), VI("Không hỗ trợ mở định dạng này", "没有可用的打开方式")); return; }
     if (!strcasecmp(ext, ".epub") || !strcasecmp(ext, ".txt")) {
         extern const app_desc_t app_book;
 #if KIIKO_BOARD_METALIO47
@@ -846,9 +847,9 @@ static void open_selected(app_ctx_t *ctx) {
         if (ttf_font_open(s_selected.path) == ESP_OK) {
             app_settings_set_system_font_path(s_selected.path);
             app_font_activate_system();
-            snprintf(s_message, sizeof(s_message), "已设为系统字体");
-        } else snprintf(s_message, sizeof(s_message), "字体无法加载");
-    } else snprintf(s_message, sizeof(s_message), "没有可用的打开方式");
+            snprintf(s_message, sizeof(s_message), VI("Đã đặt làm font hệ thống", "已设为系统字体"));
+        } else snprintf(s_message, sizeof(s_message), VI("Không tải được tệp font", "字体无法加载"));
+    } else snprintf(s_message, sizeof(s_message), VI("Không hỗ trợ mở định dạng này", "没有可用的打开方式"));
 }
 
 static void delete_selected(void) {
@@ -859,19 +860,19 @@ static void delete_selected(void) {
         repair_deleted_directories();
         book_store_notify_changed();
         rescan_current();
-        snprintf(s_message, sizeof(s_message), "删除未完成，请检查 TF 卡");
+        snprintf(s_message, sizeof(s_message), VI("Xoá chưa xong, kiểm tra thẻ TF", "删除未完成，请检查 TF 卡"));
         return;
     }
     repair_deleted_directories();
     book_store_notify_changed();
     s_view = FILE_VIEW_LIST; s_delete_confirm = false;
     rescan_current();
-    snprintf(s_message, sizeof(s_message), s_selected.is_dir ? "文件夹已删除" : "文件已删除");
+    snprintf(s_message, sizeof(s_message), s_selected.is_dir ? VI("Đã xoá thư mục", "文件夹已删除") : VI("Đã xoá tệp", "文件已删除"));
 }
 
 static app_redraw_t save_rename(void) {
     if (ui_keyboard_pending()) {
-        snprintf(s_editor_notice, sizeof(s_editor_notice), "请先选择候选字");
+        snprintf(s_editor_notice, sizeof(s_editor_notice), VI("Vui lòng hoàn tất nhập liệu", "请先选择候选字"));
         return APP_REDRAW_PAGE;
     }
     char *start = s_editor;
@@ -880,28 +881,28 @@ static app_redraw_t save_rename(void) {
     size_t len = strlen(s_editor);
     while (len && (s_editor[len - 1] == ' ' || s_editor[len - 1] == '.')) s_editor[--len] = 0;
     if (!len || strchr(s_editor, '/') || strchr(s_editor, '\\') || strchr(s_editor, ':')) {
-        snprintf(s_editor_notice, sizeof(s_editor_notice), "请输入有效文件名");
+        snprintf(s_editor_notice, sizeof(s_editor_notice), VI("Vui lòng nhập tên tệp hợp lệ", "请输入有效文件名"));
         return APP_REDRAW_PAGE;
     }
     char name[128], destination[288];
     if (snprintf(name, sizeof(name), "%s%s", s_editor, s_editor_ext) >= sizeof(name) ||
         !sibling_path(name, destination)) {
-        snprintf(s_editor_notice, sizeof(s_editor_notice), "文件名过长");
+        snprintf(s_editor_notice, sizeof(s_editor_notice), VI("Tên tệp quá dài", "文件名过长"));
         return APP_REDRAW_PAGE;
     }
     if (!strcmp(destination, s_selected.path)) { s_view = FILE_VIEW_ACTIONS; return APP_REDRAW_PAGE; }
     struct stat existing;
     if (stat(destination, &existing) == 0) {
-        snprintf(s_editor_notice, sizeof(s_editor_notice), "同名文件已经存在");
+        snprintf(s_editor_notice, sizeof(s_editor_notice), VI("Đã có tệp trùng tên", "同名文件已经存在"));
         return APP_REDRAW_PAGE;
     }
     char old_path[288]; copy_utf8(old_path, sizeof(old_path), s_selected.path);
     if (!moved_settings_fit(old_path, destination)) {
-        snprintf(s_editor_notice, sizeof(s_editor_notice), "设置路径过长");
+        snprintf(s_editor_notice, sizeof(s_editor_notice), VI("Đường dẫn cài đặt quá dài", "设置路径过长"));
         return APP_REDRAW_PAGE;
     }
     if (file_tree_move(old_path, destination) != ESP_OK) {
-        snprintf(s_editor_notice, sizeof(s_editor_notice), "重命名失败，请检查 TF 卡");
+        snprintf(s_editor_notice, sizeof(s_editor_notice), VI("Đổi tên lỗi, kiểm tra thẻ TF", "重命名失败，请检查 TF 卡"));
         return APP_REDRAW_PAGE;
     }
     sync_moved_settings(old_path, destination);
@@ -910,7 +911,7 @@ static app_redraw_t save_rename(void) {
     copy_utf8(s_selected.path, sizeof(s_selected.path), destination);
     s_view = FILE_VIEW_ACTIONS;
     ui_keyboard_end();
-    snprintf(s_message, sizeof(s_message), "重命名完成");
+    snprintf(s_message, sizeof(s_message), VI("Đã đổi tên xong", "重命名完成"));
     return APP_REDRAW_PAGE;
 }
 
@@ -934,8 +935,8 @@ static app_redraw_t action_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev)
         else if (action == 1) {
             char copied[128] = {0};
             esp_err_t err = copy_selected_item(copied);
-            if (err == ESP_OK) snprintf(s_message, sizeof(s_message), "已复制：%.74s", copied);
-            else snprintf(s_message, sizeof(s_message), err == ESP_ERR_NO_MEM ? "内存不足，复制失败" : "复制失败，请检查空间");
+            if (err == ESP_OK) snprintf(s_message, sizeof(s_message), VI("Đã sao chép: %.74s", "已复制：%.74s"), copied);
+            else snprintf(s_message, sizeof(s_message), err == ESP_ERR_NO_MEM ? VI("Thiếu bộ nhớ, sao chép thất bại", "内存不足，复制失败") : VI("Sao chép lỗi, kiểm tra dung lượng", "复制失败，请检查空间"));
         } else if (action == 2) start_move();
         else { s_delete_confirm = true; s_message[0] = 0; }
         return ctx->request_app ? APP_REDRAW_NONE : APP_REDRAW_PAGE;
@@ -1044,15 +1045,15 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
         if (!long_press && s_folder == 3 && (ui_rect_hit(file_action_rect(0),ev->x0,ev->y0) || ui_rect_hit(file_action_rect(1),ev->x0,ev->y0))) {
             struct stat selected;
             if (!strcmp(s_dir,"/sdcard") || stat(s_dir,&selected) || !S_ISDIR(selected.st_mode))
-                snprintf(s_message,sizeof(s_message),"请先进入 TF 卡内的文件夹");
+                snprintf(s_message,sizeof(s_message),VI("Hãy mở một thư mục trên thẻ TF trước", "请先进入 TF 卡内的文件夹"));
             else if (ev->x0 < 342) {
                 if(app_settings_set_books_dir(s_dir)){
-                    book_store_notify_changed();snprintf(s_message,sizeof(s_message),"已设为书籍目录");
-                }else snprintf(s_message,sizeof(s_message),"保存失败或路径过长，请重试");
+                    book_store_notify_changed();snprintf(s_message,sizeof(s_message),VI("Đã đặt làm thư mục sách", "已设为书籍目录"));
+                }else snprintf(s_message,sizeof(s_message),VI("Lưu lỗi hoặc đường dẫn quá dài", "保存失败或路径过长，请重试"));
             }else{
                 if(app_settings_set_fonts_dir(s_dir)){
-                    ttf_font_scan();snprintf(s_message,sizeof(s_message),"已设为字体目录");
-                }else snprintf(s_message,sizeof(s_message),"保存失败或路径过长，请重试");
+                    ttf_font_scan();snprintf(s_message,sizeof(s_message),VI("Đã đặt làm thư mục font", "已设为字体目录"));
+                }else snprintf(s_message,sizeof(s_message),VI("Lưu lỗi hoặc đường dẫn quá dài", "保存失败或路径过长，请重试"));
             }
             s_counts[0]=count_root(0);s_counts[2]=count_root(2);
             return APP_REDRAW_PAGE;
@@ -1067,7 +1068,7 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
             }
             if (s_folder == 3 && s_files[index].is_dir) {
                 if (strlen(s_files[index].path) >= sizeof(s_dir)) {
-                    snprintf(s_message, sizeof(s_message), "目录路径过长"); return APP_REDRAW_PAGE;
+                    snprintf(s_message, sizeof(s_message), VI("Đường dẫn thư mục quá dài", "目录路径过长")); return APP_REDRAW_PAGE;
                 }
                 snprintf(s_dir, sizeof(s_dir), "%s", s_files[index].path);
                 scan_folder(3);
@@ -1088,14 +1089,14 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
             s_sd_notice[0] = 0;
         } else {
             s_sd_format_confirm = false;
-            snprintf(s_sd_notice, sizeof(s_sd_notice), "正在格式化…");
+            snprintf(s_sd_notice, sizeof(s_sd_notice), VI("Đang định dạng thẻ TF…", "正在格式化…"));
             esp_err_t err = (book_cover_jobs_quiesce(2000) && ui_avatar_quiesce(2000)) ? read_pico_sd_format() : ESP_ERR_NOT_FINISHED;
             read_pico_sd_get_info(&s_sd);
             if (err == ESP_OK) {
                 s_sd_notice[0] = 0;
                 s_scan_pending = true;
             } else {
-                snprintf(s_sd_notice, sizeof(s_sd_notice), "格式化失败：%s", esp_err_to_name(err));
+                snprintf(s_sd_notice, sizeof(s_sd_notice), VI("Định dạng thất bại: %s", "格式化失败：%s"), esp_err_to_name(err));
             }
         }
         return APP_REDRAW_PAGE;
@@ -1175,7 +1176,7 @@ const app_desc_t app_files = {
 #else
     .binary_ui = false,
 #endif
-    .title = "文件管理 Files", .detail = "TF 卡文件与传输", .enter_full = false,
+    .title = VI("Quản lý tệp", "文件管理 Files"), .detail = VI("Tệp thẻ nhớ TF & Truyền sách", "TF 卡文件与传输"), .enter_full = false,
     .owns_keys = true, .menu_handle_enabled = no_menu_handle,
     .main_page_visible = main_page_visible, .edge_back_enabled = files_edge_back,
     .back_swipe_area=files_back_swipe_area,

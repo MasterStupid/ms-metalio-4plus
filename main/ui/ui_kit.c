@@ -1750,7 +1750,11 @@ void ui_draw_full_image(uint8_t* framebuffer, const uint8_t* image) {
     epd_draw_rotated_image(area, image, framebuffer);
 }
 
+#if KIIKO_BOARD_METALIO47
+#define UI_SAMPLE_TEXT "Tiếng Việt · Đọc sách E-Ink"
+#else
 #define UI_SAMPLE_TEXT "滚滚长江东逝水"
+#endif
 
 const ui_sample_line_t ui_sample_lines[] = {
     { 72, UI_SAMPLE_TEXT },

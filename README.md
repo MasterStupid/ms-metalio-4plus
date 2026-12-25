@@ -4,12 +4,21 @@ Firmware mã nguồn mở **Mstupid** phát triển trên nền [`kiikoread`](ht
 
 - **Web Flasher (Chrome / Edge / Brave):** https://masterstupid.github.io/ms-metalio-4plus/
 - **OTA Manifest (HTTPS):** https://masterstupid.github.io/ms-metalio-4plus/mstupid-s31-update.json
-- **Mã định danh dự án:** `Mstupid_Metalio_S31` (bắt đầu từ `v0.1.0`)
+- **Mã định danh dự án:** `Mstupid_Metalio_S31` (hiện tại `v0.2.0`)
 
 ---
 
 ## Tính năng & Cấu hình Mstupid
 
+- **Tối ưu sâu cho người đọc Việt Nam (`v0.2.0`):**
+  - **100% giao diện tiếng Việt:** Toàn bộ màn hình khởi động, trang chủ (lịch Việt Nam CN/T2–T7, ngày `DD/MM/YYYY`), kệ sách, trình đọc, mục lục, quản lý tệp, truyền sách Wi-Fi/Hotspot, cổng web nội bộ (`upload.html`), khóa màn hình, OTA và cài đặt.
+  - **Phông chữ mặc định tiếng Việt & kho phông trực tuyến:** Tích hợp sẵn **Be Vietnam Pro Medium** (đủ 134/134 chữ cái tiếng Việt có dấu) và 5 phông chữ Việt hóa chọn lọc cho E-Ink tải ngay trên máy (`Literata`, `Lora`, `Bitter`, `Be Vietnam Pro`, `Noto Serif`, xác thực SHA-256).
+  - **Bàn phím Telex tiếng Việt bản địa:** Hỗ trợ gõ Telex trực tiếp trên màn hình cảm ứng (`aa/aw/ee/oo/ow/uw/uow/dd`, dấu thanh `s/f/r/x/j/z`, hoàn tác gõ đúp, bỏ dấu hiện đại `hoà/khoẻ/thuý`, thanh chọn nhanh 7 chữ Việt + thanh điệu, chuyển nhanh EN và chế độ mật khẩu ASCII).
+  - **Chuẩn hóa Unicode NFC & bảo vệ ngắt âm tiết:** Tự động chuẩn hóa NFD → NFC cho cả EPUB, TXT và tên sách (khắc phục lỗi lệch/mất dấu); tắt ngắt gạch nối tiếng Anh trên dòng tiếng Việt để không bao giờ cắt ngang âm tiết có dấu.
+  - **Mục lục tự động cho TXT tiếng Việt:** Nhận diện `Chương / Hồi / Tiết / Bài / Quyển / Phần / Tập / Bộ / Mở đầu / Ngoại truyện / Phụ lục` và phân nhóm theo quyển.
+  - **Tìm sách không dấu & viết tắt:** Gõ `dac nhan tam` hoặc `dnt` tìm ngay *Đắc Nhân Tâm* (hỗ trợ cả file NFD từ macOS).
+  - **Múi giờ Việt Nam UTC+7 & NTP:** Mặc định giờ Việt Nam UTC+7, ưu tiên đồng bộ qua `vn.pool.ntp.org`.
+  - **Bảo toàn phần cứng gốc:** Giữ nguyên hoàn toàn bảng sóng gốc `GC48/GL48/DU20`, trình tự nguồn/VCOM `TPS65185` và sơ đồ chân V1.5.
 - **Định danh độc lập:**
   - Project / App ID: `Mstupid_Metalio_S31` (`boards/metalio47/board.json`, `boards/metalio47/kiiko_board_config.h`)
   - USB Mass Storage: `Mstupid Metalio 4 Plus` (`boards/metalio47/sdkconfig.defaults`)
@@ -17,7 +26,7 @@ Firmware mã nguồn mở **Mstupid** phát triển trên nền [`kiikoread`](ht
   - Web Transfer Portal nội bộ (`http://192.168.4.1`): duyệt thẻ TF, tải sách EPUB/TXT, font TTF/OTF, cắt ảnh khóa 684×1216, đặt chữ ký thanh trạng thái (`components/read_pico_transfer/upload.html`)
   - Gói cập nhật qua thẻ nhớ TF: `/sdcard/Mstupid-S31-update.bin`
 - **Tự động build & phát hành trên GitHub Actions:**
-  - `.github/workflows/build.yml`: tự chạy bộ test hồi quy S31, biên dịch bằng container chính thức `espressif/idf:v6.1` và tự tạo GitHub Release khi push tag `v*` (ví dụ `git tag v0.1.0 && git push origin v0.1.0`).
+  - `.github/workflows/build.yml`: tự chạy bộ test hồi quy S31 & tiếng Việt, biên dịch bằng container chính thức `espressif/idf:v6.1` và tự tạo GitHub Release khi push tag `v*` (ví dụ `git tag v0.2.0 && git push origin v0.2.0`).
   - `.github/workflows/pages.yml`: tự biên dịch firmware ESP32-S31 và xuất bản **Web Flasher + OTA feed** lên GitHub Pages.
 - **Web Flasher hỗ trợ trực tiếp ESP32-S31 (`flash/`):**
   - Sử dụng `esptool-js` v0.8.0 (Apache-2.0) hỗ trợ native chip `ESP32-S31`.

@@ -87,7 +87,11 @@ esp_err_t book_navigation_volume_title(size_t index,char *buf,size_t cap) {
     book_volume_t v;
     if(!buf || !cap || !book_navigation_volume(index,&v))return ESP_ERR_INVALID_ARG;
     if(v.title!=SIZE_MAX)return book_navigation_title(v.title,buf,cap);
+#if KIIKO_BOARD_METALIO47
+    int n=v.number?snprintf(buf,cap,"Quyển %u",v.number):snprintf(buf,cap,"Phần mở đầu");
+#else
     int n=v.number?snprintf(buf,cap,"第 %u 卷",v.number):snprintf(buf,cap,"卷首内容");
+#endif
     return n>=0&&(size_t)n<cap?ESP_OK:ESP_ERR_INVALID_SIZE;
 }
 esp_err_t book_chapter_title(size_t i, char *buf, size_t cap) {

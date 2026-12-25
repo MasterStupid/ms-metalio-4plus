@@ -23,6 +23,14 @@ int main(void) {
     match("三体 Three Body 2026.epub", "santithreebody2026");
     match("ABC甲乙.txt", "bcjiayi"); match("ABC甲乙.txt", "ajy");
     match("第2部.txt", "d2b"); match("第2部.txt", "di2bu");
+    match("Đắc Nhân Tâm.epub", "dac nhan tam"); match("Đắc Nhân Tâm.epub", "dnt");
+    match("Đắc Nhân Tâm.epub", "đắc"); match("Đắc Nhân Tâm.epub", "NHÂN TÂM");
+    match("Số Đỏ - Vũ Trọng Phụng.txt", "sodo"); match("Số Đỏ - Vũ Trọng Phụng.txt", "vtp");
+    match("Tôi Thấy Hoa Vàng Trên Cỏ Xanh.epub", "tthvtcx");
+    match("Tôi Thấy Hoa Vàng Trên Cỏ Xanh.epub", "hoa vang");
+    match("Tie\xCC\x82\xCC\x81ng Vie\xCC\x82\xCC\xA3t.epub", "tieng viet");
+    match("Tie\xCC\x82\xCC\x81ng Vie\xCC\x82\xCC\xA3t.epub", "tv");
+    miss("Đắc Nhân Tâm.epub", "truyen kieu");
     miss("甲🙂乙.txt", "jiayi"); match("甲🙂乙.txt", "🙂");
     miss("甲\xc0\xaf.txt", "a"); miss("甲.txt", "\xed\xa0\x80");
     miss("甲\xf0\x9f.txt", "a"); miss(NULL, ""); miss("a.txt", NULL);

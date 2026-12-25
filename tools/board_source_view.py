@@ -47,7 +47,90 @@ def select_source(text, board):
             result.append(line)
     if stack:
         raise ValueError('Unbalanced preprocessor condition at EOF')
-    return ''.join(result)
+    return _select_vi_macro(''.join(result), board)
+
+
+def _select_vi_macro(text, board):
+    """Pre-select VI(vi_expr, zh_expr) in --tests source views for legacy function-slicing tests."""
+    if 'VI(' not in text:
+        return text
+    pick_vi = (board == 'metalio47')
+    out = []
+    i = 0
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if c == '"' or c == "'":
+            quote = c
+            out.append(c)
+            i += 1
+            while i < n:
+                ch = text[i]
+                out.append(ch)
+                i += 1
+                if ch == '\\' and i < n:
+                    out.append(text[i])
+                    i += 1
+                elif ch == quote:
+                    break
+            continue
+        if c == '/' and i + 1 < n and text[i + 1] == '/':
+            end = text.find('\n', i)
+            if end == -1:
+                out.append(text[i:])
+                break
+            out.append(text[i:end + 1])
+            i = end + 1
+            continue
+        if c == '/' and i + 1 < n and text[i + 1] == '*':
+            end = text.find('*/', i + 2)
+            if end == -1:
+                out.append(text[i:])
+                break
+            out.append(text[i:end + 2])
+            i = end + 2
+            continue
+        if c == '#' and (i == 0 or text[i - 1] == '\n'):
+            end = text.find('\n', i)
+            line = text[i:] if end == -1 else text[i:end + 1]
+            if re.match(r'#\s*define\s+VI\s*\(', line):
+                out.append(line)
+                i = n if end == -1 else end + 1
+                continue
+        if (text[i:i + 3] == 'VI(' and
+                (i == 0 or not (text[i - 1].isalnum() or text[i - 1] == '_'))):
+            j = i + 3
+            depth = 1
+            in_quote = None
+            split_idx = -1
+            while j < n and depth > 0:
+                ch = text[j]
+                if in_quote:
+                    if ch == '\\' and j + 1 < n:
+                        j += 2
+                        continue
+                    if ch == in_quote:
+                        in_quote = None
+                else:
+                    if ch in ('"', "'"):
+                        in_quote = ch
+                    elif ch == '(':
+                        depth += 1
+                    elif ch == ')':
+                        depth -= 1
+                        if depth == 0:
+                            break
+                    elif ch == ',' and depth == 1 and split_idx < 0:
+                        split_idx = j
+                j += 1
+            if depth == 0 and split_idx > 0:
+                chosen = text[i + 3:split_idx].strip() if pick_vi else text[split_idx + 1:j].strip()
+                out.append(chosen)
+                i = j + 1
+                continue
+        out.append(c)
+        i += 1
+    return ''.join(out)
 
 
 def materialize(root, destination, board, tests=False):
@@ -89,7 +172,7 @@ def materialize(root, destination, board, tests=False):
                 continue
             # 生产构建由C编译器选择板型分支；旧主机测试的函数提取器需要预选后的视图。
             # Production uses compiler board guards; legacy host extractors need preselected sources.
-            if tests and path.suffix in ('.c', '.h', '.cpp') and 'boards' not in relative.parts and path.name != 'stb_truetype.h':
+            if tests and path.suffix in ('.c', '.h', '.cpp', '.inc') and 'boards' not in relative.parts and path.name != 'stb_truetype.h':
                 write(relative, select_source(path.read_text(encoding='utf-8'), board).encode())
             else:
                 write(relative, path.read_bytes())

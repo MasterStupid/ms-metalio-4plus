@@ -6,7 +6,7 @@ import tempfile
 root = Path(__file__).resolve().parents[1]
 source = (root / 'main/apps/app_device_settings.c').read_text()
 # The maintained source still includes the Pico alternative; generated views omit it.
-start = source.index('    if (s_page == SETTINGS_POWER_SLEEP) {', source.index('省电选项见'))
+start = source.index('    if (s_page == SETTINGS_POWER_SLEEP) {')
 end = source.find('\n#else', start)
 if end < 0:
     end = source.index('    if (s_page == SETTINGS_BOOT)', start)
@@ -29,6 +29,7 @@ enum {SETTINGS_POWER_SLEEP=1,APP_REDRAW_NONE=0,APP_REDRAW_PAGE=2};
 #define UI_GRAY_WHITE 255
 #define EPD_DRAW_ALIGN_LEFT 0
 #define UI_GRAY_BLACK 0
+#define VI(vi,zh) vi
 static int s_page=SETTINGS_POWER_SLEEP,cards,dots;
 static bool staged=true;
 static EpdRect boxes[2];
@@ -36,7 +37,7 @@ static int titles;
 static bool app_settings_staged_shutdown(void){return staged;}
 static void app_settings_set_staged_shutdown(bool v){staged=v;}
 static bool ui_rect_hit(EpdRect r,int x,int y){return x>=r.x&&x<r.x+r.width&&y>=r.y&&y<r.y+r.height;}
-static void back_header(uint8_t*f,const char*t){(void)f;assert(!strcmp(t,"关机睡眠"));}
+static void back_header(uint8_t*f,const char*t){(void)f;assert(!strcmp(t,"Ngủ & Tắt nguồn"));}
 static void section(uint8_t*f,int y,const char*t){(void)f;(void)y;(void)t;}
 static void settings_card(uint8_t*f,EpdRect r,int radius,int fill,int border){
  (void)f;(void)radius;(void)border;assert(cards<2);boxes[cards]=r;
@@ -45,7 +46,7 @@ static void settings_card(uint8_t*f,EpdRect r,int radius,int fill,int border){
 static void ui_text(uint8_t*f,int x,int y,int px,const char*t,int align,bool bold){
  (void)f;(void)x;(void)y;(void)px;(void)align;(void)bold;
  assert(!strstr(t,"锁屏省电方式")&&!strstr(t,"保留待机"));
- if(!strcmp(t,"浅睡10分钟后关机")||!strcmp(t,"彻底断电"))++titles;
+ if(!strcmp(t,"Ngủ nhẹ 10 phút rồi tắt")||!strcmp(t,"Tắt nguồn hoàn toàn"))++titles;
 }
 static void epd_fill_circle(int x,int y,int r,int c,uint8_t*f){(void)x;(void)y;(void)r;(void)c;(void)f;++dots;}
 static void settings_navigation(uint8_t*f){(void)f;}

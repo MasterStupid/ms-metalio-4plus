@@ -6,6 +6,7 @@
  * English: Bounded filenames yield display titles/authors; NVS overrides retain full-path collision checks.
  */
 #include "book_title.h"
+#include "vi_nfc.h"
 #include <inttypes.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -39,7 +40,9 @@ static size_t name_copy(char *out,size_t cap,name_span_t s) {
     s=name_trim(s);size_t n=s.n<cap?s.n:cap-1;
     while(n<s.n&&n&&((unsigned char)s.p[n]&0xc0)==0x80)--n;
     if(n)memmove(out,s.p,n);
-    out[n]=0;return n;
+    out[n]=0;
+    n=vi_nfc_normalize_in_place(out,n);
+    return n;
 }
 // 从尾部配对括号，嵌套作者括号不按第一个右括号截断。
 // Pair trailing brackets from the end so nested author names are not split at the first close.

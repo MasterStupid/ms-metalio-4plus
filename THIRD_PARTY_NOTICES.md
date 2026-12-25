@@ -32,6 +32,8 @@ remain in the source. This project is not an official MindReset release.
 | FreeInk SDK text-turn waveform assembly, commit `96de1be6ce08eb732909e6e8149af8f892b9a2c5` | MIT | [FreeInk SDK notice](licenses/FreeInk-SDK-MIT.txt) |
 | [Metalio E-Ink4-Plus](https://github.com/CloudZao/Metalio-E-INK4-Plus) sample firmware — ESP32-S31 LCD/IOMUX output path, TPS65185 and 9555 board reference, C equivalents of the Xtensa SIMD pixel paths, and the `s31_sleep` SDK compatibility module (source ad8edf4150a688737c0d7c00cae4413079b262ef) | MIT | [Metalio notice](licenses/Metalio-MIT.txt) |
 | Embedded Noto Sans SC Medium font subset and compressed common-Han bitmaps | SIL OFL-1.1 | [Font license](main/assets/OFL-Noto.txt) |
+| Embedded Vietnamese UI font **Be Vietnam Pro** (`boards/metalio47/src/main/assets/builtin.ttf`) and curated online Vietnamese reading fonts (**Literata**, **Lora**, **Bitter**, **Noto Serif**) from [google/fonts](https://github.com/google/fonts) | SIL OFL-1.1 | [Be Vietnam Pro OFL](licenses/OFL-BeVietnamPro.txt); per-font OFL texts embedded in `boards/metalio47/src/main/font/online_font_catalog.inc` |
+| [esptool-js](https://github.com/espressif/esptool-js) browser ESP32-S31 flasher (`flash/app.js`) | Apache-2.0 | [Apache-2.0 license](licenses/Apache-2.0.txt) |
 | [ESP Web Tools](https://github.com/esphome/esp-web-tools) browser flasher | Apache-2.0 | [Bundled web tool license](flash/vendor/LICENSE) |
 | Espressif TinyUSB component | Apache-2.0 | [Component license](components/espressif__esp_tinyusb/LICENSE) |
 

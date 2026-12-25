@@ -31,6 +31,7 @@
  * Navigation waits for an active upload; USB exit disconnects the host before local remount.
  */
 #include <stdio.h>
+#include "../ui_lang.h"
 #include <string.h>
 #include <strings.h>
 
@@ -216,16 +217,16 @@ static EpdRect method_control_rect(int id) {
 static void draw_methods(uint8_t *fb) {
     ui_clear_page(fb);
     ui_fill_rect_fast((EpdRect){0, 0, UI_LOCK_WIDTH, transfer_content_end()}, 0xe0, fb);
-    transfer_header(fb, "Wifi/热点传书", NULL);
-    ui_text(fb, 42, 180, 21, "选择方式", EPD_DRAW_ALIGN_LEFT, false);
+    transfer_header(fb, VI("Truyền Wi-Fi / Hotspot", "Wifi/热点传书"), NULL);
+    ui_text(fb, 42, 180, 21, VI("Chọn phương thức", "选择方式"), EPD_DRAW_ALIGN_LEFT, false);
     EpdRect card = {36, 224, 612, 224};
     ui_fill_round_rect(fb, card, 24, UI_GRAY_WHITE);
     ui_draw_round_rect(fb, card, 24, 0x60);
     ui_draw_round_rect(fb, (EpdRect){37, 225, 610, 222}, 23, 0x60);
-    static const char *titles[] = {"WiFi传书", "热点传书"};
+    static const char *titles[] = {VI("Truyền qua Wi-Fi", "WiFi传书"), VI("Phát Wi-Fi trực tiếp", "热点传书")};
     static const char *details[] = {
-        "与手机或电脑连接同一个无线网络",
-        "由墨水屏创建临时网络，离线也能传书"
+        VI("Kết nối chung mạng Wi-Fi với điện thoại / PC", "与手机或电脑连接同一个无线网络"),
+        VI("Máy tự phát Wi-Fi riêng, truyền sách không cần mạng", "由墨水屏创建临时网络，离线也能传书")
     };
     for (int i = 0; i < 2; ++i) {
         EpdRect row = method_control_rect(i);
@@ -242,8 +243,8 @@ static void draw_methods(uint8_t *fb) {
         ui_fill_round_rect(fb, (EpdRect){36, 478, 612, 76}, 20, 0xd8);
         ui_text_vc(fb, 342, 516, 20, s_method_message, EPD_DRAW_ALIGN_CENTER, false);
     }
-    ui_text(fb, 42, 594, 19, "浏览器传书支持 EPUB、TXT、字体和图片文件。", EPD_DRAW_ALIGN_LEFT, false);
-    ui_text(fb, 42, 634, 18, "传输完成后，新内容会自动出现在书架或字体列表。", EPD_DRAW_ALIGN_LEFT, false);
+    ui_text(fb, 42, 594, 19, VI("Hỗ trợ gửi EPUB, TXT, font TTF/OTF và ảnh qua trình duyệt.", "浏览器传书支持 EPUB、TXT、字体和图片文件。"), EPD_DRAW_ALIGN_LEFT, false);
+    ui_text(fb, 42, 634, 18, VI("Sau khi gửi xong, sách và font sẽ tự hiện trong Tủ sách.", "传输完成后，新内容会自动出现在书架或字体列表。"), EPD_DRAW_ALIGN_LEFT, false);
     transfer_navigation(fb,2);
 }
 
@@ -306,19 +307,19 @@ static void draw_networks(uint8_t* fb) {
     ui_clear_page(fb);
     ui_fill_rect_fast((EpdRect){0, 0, UI_LOCK_WIDTH, transfer_content_end()}, 0xe0, fb);
     if (s_forget_confirm) {
-        transfer_header(fb, "遗忘网络", "仅清除 WiFi 连接信息，不影响图书");
+        transfer_header(fb, VI("Quên mạng Wi-Fi", "遗忘网络"), VI("Chỉ xoá thông tin Wi-Fi, không ảnh hưởng sách", "仅清除 WiFi 连接信息，不影响图书"));
         char name[33];
         snprintf(name, sizeof(name), "%s", s_saved_ssid);
         fit_label(name, UI_PX_BODY, ui_content_width());
         ui_text(fb, UI_MARGIN, 350, UI_PX_BODY, name, EPD_DRAW_ALIGN_LEFT, false);
         ui_text(fb, UI_MARGIN, 450, UI_PX_CAPTION, s_network_message, EPD_DRAW_ALIGN_LEFT, false);
-        provisioning_button(fb, network_control_rect(11), "确认遗忘", 11);
-        provisioning_button(fb, network_control_rect(12), "取消", 12);
+        provisioning_button(fb, network_control_rect(11), VI("Quên mạng", "确认遗忘"), 11);
+        provisioning_button(fb, network_control_rect(12), VI("Huỷ", "取消"), 12);
         transfer_navigation(fb,3);
         return;
     }
-    transfer_header(fb, "无线网络", NULL);
-    ui_text(fb, 42, 182, 24, "当前网络", EPD_DRAW_ALIGN_LEFT, false);
+    transfer_header(fb, VI("Mạng Wi-Fi", "无线网络"), NULL);
+    ui_text(fb, 42, 182, 24, VI("Mạng hiện tại", "当前网络"), EPD_DRAW_ALIGN_LEFT, false);
     EpdRect current = {36, 224, 612, 154};
     ui_fill_round_rect(fb, current, 22, UI_GRAY_WHITE);
     network_border(fb, current, 22);
@@ -326,34 +327,34 @@ static void draw_networks(uint8_t* fb) {
         char saved[40]; snprintf(saved, sizeof(saved), "%s", s_saved_ssid); fit_label(saved, 29, 375);
         ui_nav_wifi_icon(fb, 74, 265, 28, UI_GRAY_BLACK);
         ui_text(fb, 104, 243, 29, saved, EPD_DRAW_ALIGN_LEFT, false);
-        const char *state = s_status.network_ready ? "已连接" :
-            s_network_connect_pending || s_status.state == READ_PICO_TRANSFER_STARTING ? "正在连接…" : "已保存 · 尚未连接";
+        const char *state = s_status.network_ready ? VI("Đã kết nối", "已连接") :
+            s_network_connect_pending || s_status.state == READ_PICO_TRANSFER_STARTING ? VI("Đang kết nối…", "正在连接…") : VI("Đã lưu · Chưa kết nối", "已保存 · 尚未连接");
         ui_text(fb, 64, 297, 23, state, EPD_DRAW_ALIGN_LEFT, false);
         char address[80];
         const char *url = !strncmp(s_status.url, "http://", 7) ? s_status.url + 7 : s_status.url;
-        snprintf(address, sizeof(address), "%.79s", s_status.network_ready ? url[0] ? url : "已连接，可传书和对时" : "连接后可传书和对时");
+        snprintf(address, sizeof(address), "%.79s", s_status.network_ready ? url[0] ? url : VI("Đã kết nối, có thể truyền sách & đồng bộ giờ", "已连接，可传书和对时") : VI("Kết nối để truyền sách, tải font & đồng bộ giờ", "连接后可传书和对时"));
         fit_label(address, 21, 419);
         ui_text(fb, 64, 336, 21, address, EPD_DRAW_ALIGN_LEFT, false);
-        network_button(fb, 6, s_status.network_ready ? "断开" : "连接", !s_status.network_ready);
+        network_button(fb, 6, s_status.network_ready ? VI("Ngắt", "断开") : VI("Kết nối", "连接"), !s_status.network_ready);
         if (s_pressed == 11) ui_draw_pressed_round_rect(fb, network_control_rect(11), 14);
-        ui_text_vc(fb, 563, 341, 21, "遗忘网络", EPD_DRAW_ALIGN_CENTER, false);
+        ui_text_vc(fb, 563, 341, 21, VI("Quên mạng Wi-Fi", "遗忘网络"), EPD_DRAW_ALIGN_CENTER, false);
     } else {
-        ui_text(fb, 64, 253, 29, "尚未保存网络", EPD_DRAW_ALIGN_LEFT, false);
-        ui_text(fb, 64, 312, 23, "请从下方列表选择 2.4 GHz WiFi", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 64, 253, 29, VI("Chưa lưu mạng Wi-Fi", "尚未保存网络"), EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 64, 312, 23, VI("Chọn mạng Wi-Fi 2.4 GHz ở danh sách bên dưới", "请从下方列表选择 2.4 GHz WiFi"), EPD_DRAW_ALIGN_LEFT, false);
     }
     char count[64];
-    snprintf(count, sizeof(count), "%u 个 · %u/%u 页", (unsigned)s_network_count,
+    snprintf(count, sizeof(count), VI("%u mạng · Trang %u/%u", "%u 个 · %u/%u 页"), (unsigned)s_network_count,
              (unsigned)s_network_page + 1, (unsigned)(s_network_count ? (s_network_count + NETWORK_ROWS - 1) / NETWORK_ROWS : 1));
-    ui_text(fb, 42, 418, 24, "附近网络", EPD_DRAW_ALIGN_LEFT, false);
+    ui_text(fb, 42, 418, 24, VI("Mạng xung quanh", "附近网络"), EPD_DRAW_ALIGN_LEFT, false);
     ui_text(fb, 642, 420, 21, count, EPD_DRAW_ALIGN_RIGHT, false);
     EpdRect list = {36, 465, 612, 380};
     ui_fill_round_rect(fb, list, 22, UI_GRAY_WHITE);
     if (s_scan_pending) {
-        ui_text_vc(fb, 342, 655, 25, "正在扫描 2.4 GHz WiFi", EPD_DRAW_ALIGN_CENTER, false);
+        ui_text_vc(fb, 342, 655, 25, VI("Đang quét Wi-Fi 2.4 GHz…", "正在扫描 2.4 GHz WiFi"), EPD_DRAW_ALIGN_CENTER, false);
     } else if (!s_network_count) {
-        ui_text_vc(fb, 342, 620, 27, s_scan_error == ESP_OK ? "没有发现可用网络" : "扫描没有完成",
+        ui_text_vc(fb, 342, 620, 27, s_scan_error == ESP_OK ? VI("Không tìm thấy mạng Wi-Fi nào", "没有发现可用网络") : VI("Quét Wi-Fi chưa hoàn tất", "扫描没有完成"),
                    EPD_DRAW_ALIGN_CENTER, false);
-        ui_text_vc(fb, 342, 678, 22, s_scan_error == ESP_OK ? "请靠近路由器后重新扫描" : "点下方按钮自动重试",
+        ui_text_vc(fb, 342, 678, 22, s_scan_error == ESP_OK ? VI("Hãy lại gần bộ phát Wi-Fi rồi quét lại", "请靠近路由器后重新扫描") : VI("Chạm nút bên dưới để thử lại", "点下方按钮自动重试"),
                    EPD_DRAW_ALIGN_CENTER, false);
     }
     for (int row = 0; !s_scan_pending && row < NETWORK_ROWS; ++row) {
@@ -367,8 +368,8 @@ static void draw_networks(uint8_t* fb) {
         snprintf(name, sizeof(name), "%s", network->ssid);
         fit_label(name, 28, 520);
         ui_text(fb, 64, rect.y + 16, 28, name, EPD_DRAW_ALIGN_LEFT, false);
-        snprintf(detail, sizeof(detail), "%s · %s", network->rssi > -60 ? "信号强" : network->rssi > -75 ? "信号良好" : "信号一般",
-                 !network->supported ? "暂不支持" : network->requires_password ? "需要密码" : "开放网络");
+        snprintf(detail, sizeof(detail), "%s · %s", network->rssi > -60 ? VI("Sóng mạnh", "信号强") : network->rssi > -75 ? VI("Sóng tốt", "信号良好") : VI("Sóng yếu", "信号一般"),
+                 !network->supported ? VI("Không hỗ trợ", "暂不支持") : network->requires_password ? VI("Có mật khẩu", "需要密码") : VI("Mạng mở", "开放网络"));
         ui_text(fb, 64, rect.y + 59, 21, detail, EPD_DRAW_ALIGN_LEFT, false);
         ui_text_vc(fb, 615, rect.y + 47, 27, "›", EPD_DRAW_ALIGN_CENTER, false);
     }
@@ -377,12 +378,12 @@ static void draw_networks(uint8_t* fb) {
         network_button(fb, 7, "‹", false);
         network_button(fb, 9, "›", false);
     }
-    network_button(fb, 8, s_scan_error == ESP_OK ? "重新扫描" : "重试扫描", false);
+    network_button(fb, 8, s_scan_error == ESP_OK ? VI("Quét lại", "重新扫描") : VI("Thử quét lại", "重试扫描"), false);
     if (s_network_count <= NETWORK_ROWS) ui_draw_icon(fb, 597, 906, 32, UI_ICON_ROTATE_CW, UI_GRAY_BLACK);
-    ui_text(fb, 42, 976, 21, "支持 2.4 GHz WiFi（信道 1–13）", EPD_DRAW_ALIGN_LEFT, false);
+    ui_text(fb, 42, 976, 21, VI("Hỗ trợ Wi-Fi 2.4 GHz (kênh 1-13)", "支持 2.4 GHz WiFi（信道 1–13）"), EPD_DRAW_ALIGN_LEFT, false);
     char message[96];
     snprintf(message, sizeof(message), "%s", s_network_message[0] ? s_network_message :
-             s_status.network_ready ? "退出此页后，WiFi 仍保持连接。" : "连接后，可退出此页继续使用。");
+             s_status.network_ready ? VI("Thoát trang này Wi-Fi vẫn duy trì kết nối.", "退出此页后，WiFi 仍保持连接。") : VI("Kết nối xong có thể thoát trang để dùng tiếp.", "连接后，可退出此页继续使用。"));
     fit_label(message, 21, 600);
     ui_text(fb, 42, transfer_footer_top()+38, 21, message, EPD_DRAW_ALIGN_LEFT, false);
     transfer_navigation(fb,3);
@@ -390,21 +391,21 @@ static void draw_networks(uint8_t* fb) {
 
 static void draw_password(uint8_t* fb) {
     ui_clear_page(fb);
-    transfer_header(fb, "连接 WiFi", "输入完成后连接，密码只保存在本机");
+    transfer_header(fb, VI("Kết nối Wi-Fi", "连接 WiFi"), VI("Nhập mật khẩu để nối, chỉ lưu cục bộ trên máy", "输入完成后连接，密码只保存在本机"));
     char name[33];
     snprintf(name, sizeof(name), "%s", s_selected.ssid);
     fit_label(name, UI_PX_BODY, ui_content_width());
     ui_text(fb, UI_MARGIN, 176, UI_PX_BODY, name, EPD_DRAW_ALIGN_LEFT, false);
     char caption[80];
     size_t len = strlen(s_password);
-    snprintf(caption, sizeof(caption), "%s · %u/%u", s_selected.requires_password ? "密码" : "开放网络，无需密码", (unsigned)len, PASSWORD_MAX);
+    snprintf(caption, sizeof(caption), "%s · %u/%u", s_selected.requires_password ? VI("Mật khẩu", "密码") : VI("Mạng mở, không cần mật khẩu", "开放网络，无需密码"), (unsigned)len, PASSWORD_MAX);
     ui_text_fixed_vc(fb, UI_MARGIN, 240, 22, caption, EPD_DRAW_ALIGN_LEFT, false);
     ui_text_input_draw(fb, &s_password_input, password_control_rect(47), UI_PX_BODY,
                        !s_password_visible, NULL);
-    ui_text_fixed_vc(fb, 36, 399, 22, s_network_message[0] ? s_network_message : "支持英文、数字、符号和空格", EPD_DRAW_ALIGN_LEFT, false);
-    provisioning_button(fb, password_control_rect(44), "取消", 44);
-    provisioning_button(fb, password_control_rect(45), s_password_visible ? "隐藏" : "显示", 45);
-    provisioning_button(fb, password_control_rect(46), "连接并保存", 46);
+    ui_text_fixed_vc(fb, 36, 399, 22, s_network_message[0] ? s_network_message : VI("Hỗ trợ chữ không dấu, số, ký tự và dấu cách", "支持英文、数字、符号和空格"), EPD_DRAW_ALIGN_LEFT, false);
+    provisioning_button(fb, password_control_rect(44), VI("Huỷ", "取消"), 44);
+    provisioning_button(fb, password_control_rect(45), s_password_visible ? VI("Ẩn", "隐藏") : VI("Hiện", "显示"), 45);
+    provisioning_button(fb, password_control_rect(46), VI("Kết nối & Lưu", "连接并保存"), 46);
     ui_keyboard_draw(fb, UI_SYSTEM_KEYBOARD_TOP);
 }
 
@@ -424,7 +425,7 @@ static void queue_network_start(read_pico_transfer_mode_t mode) {
     snprintf(s_saved_ssid, sizeof(s_saved_ssid), "%s", s_status.wifi_ssid);
     if (s_wifi_settings_only) {
         s_network_connect_pending = true;
-        snprintf(s_network_message, sizeof(s_network_message), "正在连接 %s…", s_status.wifi_ssid);
+        snprintf(s_network_message, sizeof(s_network_message), VI("Đang kết nối %s…", "正在连接 %s…"), s_status.wifi_ssid);
     } else s_start_pending = true;
 }
 
@@ -469,7 +470,7 @@ static app_redraw_t network_ui_tick(app_ctx_t* ctx) {
         esp_err_t err = read_pico_transfer_start(&cfg);
         s_session_started = err == ESP_OK;
         read_pico_transfer_get_status(&s_status);
-        if (err != ESP_OK) snprintf(s_network_message, sizeof(s_network_message), "连接启动失败，请重试");
+        if (err != ESP_OK) snprintf(s_network_message, sizeof(s_network_message), VI("Khởi tạo kết nối thất bại, thử lại", "连接启动失败，请重试"));
         return APP_REDRAW_PAGE;
     }
     if (s_session_started) {
@@ -479,8 +480,8 @@ static app_redraw_t network_ui_tick(app_ctx_t* ctx) {
         bool changed = next.state != s_status.state || next.network_ready != s_status.network_ready ||
                        next.last_error != s_status.last_error;
         s_status = next;
-        if (s_status.network_ready) snprintf(s_network_message, sizeof(s_network_message), "连接成功");
-        else if (s_status.state == READ_PICO_TRANSFER_ERROR) snprintf(s_network_message, sizeof(s_network_message), "连接失败，请检查密码或信号");
+        if (s_status.network_ready) snprintf(s_network_message, sizeof(s_network_message), VI("Kết nối thành công", "连接成功"));
+        else if (s_status.state == READ_PICO_TRANSFER_ERROR) snprintf(s_network_message, sizeof(s_network_message), VI("Kết nối lỗi, kiểm tra mật khẩu hoặc sóng", "连接失败，请检查密码或信号"));
         return changed ? APP_REDRAW_PAGE : APP_REDRAW_NONE;
     }
     if (!s_scan_pending) return APP_REDRAW_NONE;
@@ -495,9 +496,9 @@ static app_redraw_t network_ui_tick(app_ctx_t* ctx) {
     if (err != ESP_OK) {
         s_network_count = 0;
         snprintf(s_network_message, sizeof(s_network_message), "%s",
-                 err == ESP_ERR_NO_MEM ? "内存已清理，请点下方按钮重试" : "扫描失败，请点下方按钮重试");
+                 err == ESP_ERR_NO_MEM ? VI("Đã dọn bộ nhớ, chạm nút dưới để thử lại", "内存已清理，请点下方按钮重试") : VI("Quét lỗi, chạm nút bên dưới để thử lại", "扫描失败，请点下方按钮重试"));
     }
-    else if (!s_network_count) snprintf(s_network_message, sizeof(s_network_message), "未发现网络，请靠近路由器后重扫");
+    else if (!s_network_count) snprintf(s_network_message, sizeof(s_network_message), VI("Không thấy mạng, lại gần router rồi quét lại", "未发现网络，请靠近路由器后重扫"));
     else s_network_message[0] = 0;
     s_pressed = -1;
     return APP_REDRAW_PAGE;
@@ -527,7 +528,7 @@ static app_redraw_t provisioning_action(int id) {
             // 断联后页面标记可能已丢失；以组件的真实会话为准，上传中不能清配置。
             // A failed reconnect may lose the page flag; stop the actual component session, never an active upload.
             if (!stop_upload_if_idle()) {
-                snprintf(s_network_message, sizeof(s_network_message), "正在传输，请完成后再遗忘");
+                snprintf(s_network_message, sizeof(s_network_message), VI("Đang truyền tệp, hãy chờ xong trước khi quên", "正在传输，请完成后再遗忘"));
                 return APP_REDRAW_PAGE;
             }
             s_network_connect_pending = s_scan_pending = false;
@@ -537,8 +538,8 @@ static app_redraw_t provisioning_action(int id) {
                 s_forget_confirm = false;
                 s_saved_configured = false;
                 s_saved_ssid[0] = 0;
-                snprintf(s_network_message, sizeof(s_network_message), "已遗忘网络");
-            } else snprintf(s_network_message, sizeof(s_network_message), "遗忘失败，请重试或取消");
+                snprintf(s_network_message, sizeof(s_network_message), VI("Đã quên mạng Wi-Fi", "已遗忘网络"));
+            } else snprintf(s_network_message, sizeof(s_network_message), VI("Quên mạng lỗi, vui lòng thử lại", "遗忘失败，请重试或取消"));
         }
         return APP_REDRAW_PAGE;
     }
@@ -546,7 +547,7 @@ static app_redraw_t provisioning_action(int id) {
         if (id < NETWORK_ROWS) {
             s_selected = s_networks[s_network_page * NETWORK_ROWS + id];
             if (!s_selected.supported) {
-                snprintf(s_network_message, sizeof(s_network_message), "此网络认证暂不支持，请选择其他网络");
+                snprintf(s_network_message, sizeof(s_network_message), VI("Chuẩn bảo mật mạng này chưa hỗ trợ", "此网络认证暂不支持，请选择其他网络"));
                 return APP_REDRAW_PAGE;
             }
             if (!s_selected.requires_password) {
@@ -555,7 +556,7 @@ static app_redraw_t provisioning_action(int id) {
                     queue_network_start(READ_PICO_TRANSFER_MODE_STA);
                     return APP_REDRAW_PAGE;
                 }
-                snprintf(s_network_message, sizeof(s_network_message), "开放网络保存失败，请重试");
+                snprintf(s_network_message, sizeof(s_network_message), VI("Lưu mạng mở lỗi, vui lòng thử lại", "开放网络保存失败，请重试"));
                 return APP_REDRAW_PAGE;
             }
             clear_password();
@@ -565,16 +566,16 @@ static app_redraw_t provisioning_action(int id) {
         } else if (id == 6) {
             if (s_status.network_ready) {
                 if (!stop_upload_if_idle()) {
-                    snprintf(s_network_message, sizeof(s_network_message), "正在传输，请完成后再断开");
+                    snprintf(s_network_message, sizeof(s_network_message), VI("Đang truyền tệp, chờ xong rồi ngắt", "正在传输，请完成后再断开"));
                     return APP_REDRAW_PAGE;
                 }
                 s_network_connect_pending = false;
-                snprintf(s_network_message, sizeof(s_network_message), "已断开，连接信息保留");
+                snprintf(s_network_message, sizeof(s_network_message), VI("Đã ngắt kết nối (vẫn giữ mật khẩu)", "已断开，连接信息保留"));
             } else {
                 // 未连上不等于驱动已停止；重试前先释放仍在等待或超时的旧 STA。
                 // Disconnected does not mean stopped; release the pending or timed-out STA before retrying.
                 if (!stop_upload_if_idle()) {
-                    snprintf(s_network_message, sizeof(s_network_message), "正在传输，请完成后再连接");
+                    snprintf(s_network_message, sizeof(s_network_message), VI("Đang truyền tệp, chờ xong rồi kết nối", "正在传输，请完成后再连接"));
                     return APP_REDRAW_PAGE;
                 }
                 s_network_connect_pending = false;
@@ -596,13 +597,13 @@ static app_redraw_t provisioning_action(int id) {
     else if (id == 45) s_password_visible = !s_password_visible;
     else if (id == 46) {
         if (s_selected.requires_password && len < 8) {
-            snprintf(s_network_message, sizeof(s_network_message), "加密网络密码至少 8 个字符");
+            snprintf(s_network_message, sizeof(s_network_message), VI("Mật khẩu Wi-Fi cần ít nhất 8 ký tự", "加密网络密码至少 8 个字符"));
         } else {
             esp_err_t err = read_pico_transfer_save_wifi(s_selected.ssid,
                 s_selected.requires_password ? s_password : "");
             if (err == ESP_OK) { queue_network_start(READ_PICO_TRANSFER_MODE_STA); return APP_REDRAW_PAGE; }
             snprintf(s_network_message, sizeof(s_network_message), "%s", err == ESP_ERR_INVALID_ARG ?
-                     "密码须 8–63 字符或 64 位十六进制" : "保存失败，输入已保留，请重试");
+                     VI("Mật khẩu từ 8-63 ký tự hoặc 64 ký tự hex", "密码须 8–63 字符或 64 位十六进制") : VI("Lưu thất bại, thử lại", "保存失败，输入已保留，请重试"));
         }
     }
     return APP_REDRAW_AREA;
@@ -616,15 +617,15 @@ static app_redraw_t password_paint(app_ctx_t *ctx, bool field, bool controls) {
     if (update.field || controls) {
         ui_clear_rect_fast(ctx->fb, (EpdRect){UI_MARGIN, 215, ui_content_width() - 156, 58});
         char caption[80];
-        snprintf(caption, sizeof(caption), "%s · %u/%u", s_selected.requires_password ? "密码" : "开放网络，无需密码", (unsigned)strlen(s_password), PASSWORD_MAX);
+        snprintf(caption, sizeof(caption), "%s · %u/%u", s_selected.requires_password ? VI("Mật khẩu", "密码") : VI("Mạng mở, không cần mật khẩu", "开放网络，无需密码"), (unsigned)strlen(s_password), PASSWORD_MAX);
         ui_text_fixed_vc(ctx->fb, UI_MARGIN, 240, 22, caption, EPD_DRAW_ALIGN_LEFT, false);
     }
     if (controls) {
         ui_clear_rect_fast(ctx->fb, (EpdRect){36, 377, 612, 36});
-        ui_text_fixed_vc(ctx->fb, 36, 399, 22, s_network_message[0] ? s_network_message : "支持英文、数字、符号和空格", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text_fixed_vc(ctx->fb, 36, 399, 22, s_network_message[0] ? s_network_message : VI("Hỗ trợ chữ không dấu, số, ký tự và dấu cách", "支持英文、数字、符号和空格"), EPD_DRAW_ALIGN_LEFT, false);
         for (int i = 44; i <= 46; ++i) {
             EpdRect button = password_control_rect(i); ui_clear_rect_fast(ctx->fb, button);
-            provisioning_button(ctx->fb, button, i == 44 ? "取消" : i == 45 ? s_password_visible ? "隐藏" : "显示" : "连接并保存", i);
+            provisioning_button(ctx->fb, button, i == 44 ? VI("Huỷ", "取消") : i == 45 ? s_password_visible ? VI("Ẩn", "隐藏") : VI("Hiện", "显示") : VI("Kết nối & Lưu", "连接并保存"), i);
         }
     }
     if (update.field || controls) update.area = update.area.width ? ui_rect_union(update.area, extra) : extra;
@@ -699,21 +700,21 @@ static void draw_status(uint8_t* fb) {
     ui_clear_rect_fast(fb, area);
     ui_fill_round_rect(fb, area, 24, UI_GRAY_WHITE);
     ui_draw_round_rect(fb, area, 24, 0x98);
-    const char* state = "网络已停止";
-    if (s_start_pending || s_status.state == READ_PICO_TRANSFER_STARTING) state = "正在准备传书…";
-    else if (s_status.state == READ_PICO_TRANSFER_READY) state = "等待上传";
-    else if (s_status.state == READ_PICO_TRANSFER_UPLOADING) state = "正在接收";
-    else if (s_status.state == READ_PICO_TRANSFER_ERROR) state = s_status.network_ready ? "上传失败，请重试" :
-        s_mode == READ_PICO_TRANSFER_MODE_AP ? "热点传书未启动" : "WiFi 传书未启动";
-    if (s_media_lost) state = "存储已移除，传书已停止";
+    const char* state = VI("Đã tắt kết nối mạng", "网络已停止");
+    if (s_start_pending || s_status.state == READ_PICO_TRANSFER_STARTING) state = VI("Đang mở máy chủ truyền sách…", "正在准备传书…");
+    else if (s_status.state == READ_PICO_TRANSFER_READY) state = VI("Đang chờ tải tệp lên", "等待上传");
+    else if (s_status.state == READ_PICO_TRANSFER_UPLOADING) state = VI("Đang nhận tệp", "正在接收");
+    else if (s_status.state == READ_PICO_TRANSFER_ERROR) state = s_status.network_ready ? VI("Tải lên thất bại, thử lại", "上传失败，请重试") :
+        s_mode == READ_PICO_TRANSFER_MODE_AP ? VI("Điểm phát Wi-Fi chưa bật", "热点传书未启动") : VI("Truyền Wi-Fi chưa bật", "WiFi 传书未启动");
+    if (s_media_lost) state = VI("Đã rút thẻ nhớ, dừng truyền sách", "存储已移除，传书已停止");
     ui_text(fb, area.x + 28, area.y + 24, 26, state, EPD_DRAW_ALIGN_LEFT, false);
     char line[256];
-    if (s_media_lost) snprintf(line, sizeof(line), "重新进入传书可使用内置存储");
+    if (s_media_lost) snprintf(line, sizeof(line), VI("Mở lại mục truyền để dùng bộ nhớ trong", "重新进入传书可使用内置存储"));
     else if (s_status.state == READ_PICO_TRANSFER_ERROR && !s_status.network_ready)
-        snprintf(line, sizeof(line), "原因：%s", esp_err_to_name(s_status.last_error));
+        snprintf(line, sizeof(line), VI("Lý do: %s", "原因：%s"), esp_err_to_name(s_status.last_error));
     else if (s_mode == READ_PICO_TRANSFER_MODE_AP)
-        snprintf(line, sizeof(line), "已连接 %u 台 · 已完成 %u 本", s_status.sta_count, s_status.done_count);
-    else snprintf(line, sizeof(line), "同网浏览器上传 · 已完成 %u 本", s_status.done_count);
+        snprintf(line, sizeof(line), VI("Đã nối %u máy · Xong %u sách", "已连接 %u 台 · 已完成 %u 本"), s_status.sta_count, s_status.done_count);
+    else snprintf(line, sizeof(line), VI("Trình duyệt cùng mạng · Xong %u sách", "同网浏览器上传 · 已完成 %u 本"), s_status.done_count);
     ui_text(fb, area.x + 28, area.y + 68, 19, line, EPD_DRAW_ALIGN_LEFT, false);
     snprintf(line, sizeof(line), "%s", s_status.cur_name);
     while (*line && ttf_text_width_px(ui_text_effective_px(19), line) > area.width - 280) {
@@ -721,7 +722,7 @@ static void draw_status(uint8_t* fb) {
         while (n && ((unsigned char)line[n] & 0xc0) == 0x80) --n;
         line[n] = 0;
     }
-    ui_text(fb, area.x + 28, area.y + 108, 19, line[0] ? line : "尚无正在传输的文件", EPD_DRAW_ALIGN_LEFT, false);
+    ui_text(fb, area.x + 28, area.y + 108, 19, line[0] ? line : VI("Chưa có tệp nào đang truyền", "尚无正在传输的文件"), EPD_DRAW_ALIGN_LEFT, false);
     snprintf(line, sizeof(line), "%.1f / %.1f MB", s_status.cur_bytes / 1048576.0, s_status.cur_total / 1048576.0);
     ui_text(fb, area.x + area.width - 28, area.y + 108, 19, line, EPD_DRAW_ALIGN_RIGHT, false);
     EpdRect track = {area.x + 28, area.y + 150, area.width - 56, 10};
@@ -732,12 +733,12 @@ static void draw_status(uint8_t* fb) {
         ui_fill_round_rect(fb, track, 5, UI_GRAY_BLACK);
     }
     char capacity[112];
-    if (s_media_lost) snprintf(capacity, sizeof(capacity), "TF 卡已移除，原存储已停用");
-    else snprintf(capacity, sizeof(capacity), "%s · 剩余 %.1f MB%s", s_root.is_flash ? "内置" : "TF 卡",
-                  s_free / 1048576.0, s_root.is_flash ? " · 单文件 ≤ 1 MB" : "");
+    if (s_media_lost) snprintf(capacity, sizeof(capacity), VI("Đã rút thẻ TF, bộ nhớ cũ đã dừng", "TF 卡已移除，原存储已停用"));
+    else snprintf(capacity, sizeof(capacity), VI("%s · Trống %.1f MB%s", "%s · 剩余 %.1f MB%s"), s_root.is_flash ? VI("Bộ nhớ trong", "内置") : VI("Thẻ TF", "TF 卡"),
+                  s_free / 1048576.0, s_root.is_flash ? VI(" · Tệp <= 1 MB", " · 单文件 ≤ 1 MB") : "");
     ui_text(fb, area.x + 28, area.y + 190, 18, capacity, EPD_DRAW_ALIGN_LEFT, false);
     ui_text(fb, area.x + 28, area.y + 228, 18,
-            s_status.last_error != ESP_OK ? "传输未完成，请检查网络后重试" : "同名文件会覆盖；完成后自动更新书架",
+            s_status.last_error != ESP_OK ? VI("Truyền chưa xong, kiểm tra mạng", "传输未完成，请检查网络后重试") : VI("Tệp trùng tên sẽ ghi đè; xong tự cập nhật tủ sách", "同名文件会覆盖；完成后自动更新书架"),
             EPD_DRAW_ALIGN_LEFT, false);
 }
 
@@ -753,36 +754,36 @@ static void render_content(app_ctx_t* ctx, uint8_t* fb) {
     if (s_usb_entry) {
         ui_clear_page(fb);
         bool active = usb_storage_active();
-        transfer_header(fb, "USB 读卡", NULL);
-        ui_text(fb, 42, 181, 20, "连接状态", EPD_DRAW_ALIGN_LEFT, false);
+        transfer_header(fb, VI("Đọc thẻ qua USB", "USB 读卡"), NULL);
+        ui_text(fb, 42, 181, 20, VI("Trạng thái kết nối", "连接状态"), EPD_DRAW_ALIGN_LEFT, false);
         EpdRect status = {36, 211, 612, 190};
         ui_fill_round_rect(fb, status, 24, UI_GRAY_WHITE);
         ui_draw_round_rect(fb, status, 24, 0x90);
-        const char *state = s_usb_start_pending ? "正在准备 TF 卡" :
-            !active ? "USB 读卡未开启" :
-            s_usb_host_connected ? "电脑已连接" : "等待电脑连接";
+        const char *state = s_usb_start_pending ? VI("Đang chuẩn bị thẻ TF…", "正在准备 TF 卡") :
+            !active ? VI("Chế độ USB chưa bật", "USB 读卡未开启") :
+            s_usb_host_connected ? VI("Đã kết nối máy tính", "电脑已连接") : VI("Đang chờ cắm cáp vào máy tính", "等待电脑连接");
         ui_text(fb, 64, 241, 31, state, EPD_DRAW_ALIGN_LEFT, false);
         if (active) {
-            ui_text(fb, 64, 296, 20, "磁盘名称  SD_CARD", EPD_DRAW_ALIGN_LEFT, false);
+            ui_text(fb, 64, 296, 20, VI("Tên ổ đĩa: SD_CARD", "磁盘名称  SD_CARD"), EPD_DRAW_ALIGN_LEFT, false);
             char size[64];
-            snprintf(size, sizeof(size), "TF 卡容量  %.1f GB", s_usb_capacity_bytes / 1073741824.0);
+            snprintf(size, sizeof(size), VI("Dung lượng thẻ TF: %.1f GB", "TF 卡容量  %.1f GB"), s_usb_capacity_bytes / 1073741824.0);
             ui_text(fb, 64, 337, 20, size, EPD_DRAW_ALIGN_LEFT, false);
         } else ui_text(fb, 64, 309, 20, s_usb_message, EPD_DRAW_ALIGN_LEFT, false);
 
-        ui_text(fb, 42, 450, 20, "文件存放位置", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 42, 450, 20, VI("Vị trí lưu tệp trên thẻ", "文件存放位置"), EPD_DRAW_ALIGN_LEFT, false);
         ui_fill_round_rect(fb, (EpdRect){36, 478, 612, 206}, 24, UI_GRAY_WHITE);
         ui_text(fb, 64, 510, 27, "books", EPD_DRAW_ALIGN_LEFT, false);
-        ui_text(fb, 64, 553, 19, "EPUB、TXT 书籍", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 64, 553, 19, VI("Sách EPUB, TXT", "EPUB、TXT 书籍"), EPD_DRAW_ALIGN_LEFT, false);
         ui_hairline(fb, 580, 64, 556, 0xb0);
         ui_text(fb, 64, 597, 27, "fonts", EPD_DRAW_ALIGN_LEFT, false);
-        ui_text(fb, 64, 640, 19, "TTF、OTF 字体", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 64, 640, 19, VI("Font chữ TTF, OTF", "TTF、OTF 字体"), EPD_DRAW_ALIGN_LEFT, false);
 
-        ui_text(fb, 42, 740, 20, "完成传输", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 42, 740, 20, VI("Hoàn tất truyền tệp", "完成传输"), EPD_DRAW_ALIGN_LEFT, false);
         ui_fill_round_rect(fb, (EpdRect){36, 766, 612, 147}, 24, UI_GRAY_WHITE);
-        ui_text(fb, 64, 802, 21, "1  在电脑上等待复制完成", EPD_DRAW_ALIGN_LEFT, false);
-        ui_text(fb, 64, 855, 21, "2  安全弹出 SD_CARD，再结束读卡", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 64, 802, 21, VI("1. Chờ máy tính chép tệp xong hoàn toàn", "1  在电脑上等待复制完成"), EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 64, 855, 21, VI("2. Tháo an toàn ổ SD_CARD rồi bấm nút dưới", "2  安全弹出 SD_CARD，再结束读卡"), EPD_DRAW_ALIGN_LEFT, false);
         ui_fill_round_rect(fb, control_rect(2), 22, s_pressed == 2 ? 0x60 : 0x38);
-        ui_text_vc(fb, 342, transfer_footer_top()+38, 24, active ? "结束 USB 读卡" : "返回文件管理",
+        ui_text_vc(fb, 342, transfer_footer_top()+38, 24, active ? VI("Kết thúc chế độ USB", "结束 USB 读卡") : VI("Về Quản lý tệp", "返回文件管理"),
                    EPD_DRAW_ALIGN_CENTER, true);
         return;
     }
@@ -790,52 +791,52 @@ static void render_content(app_ctx_t* ctx, uint8_t* fb) {
     if (s_view == TRANSFER_NETWORKS) { draw_networks(fb); return; }
     if (s_view == TRANSFER_PASSWORD) { draw_password(fb); return; }
     ui_clear_page(fb);
-    transfer_header(fb, s_mode == READ_PICO_TRANSFER_MODE_AP ? "热点传书" : "WiFi 传书", NULL);
+    transfer_header(fb, s_mode == READ_PICO_TRANSFER_MODE_AP ? VI("Phát Wi-Fi trực tiếp", "热点传书") : VI("Truyền sách Wi-Fi", "WiFi 传书"), NULL);
     EpdRect connection = {36, 168, 612, 132};
     ui_fill_round_rect(fb, connection, 24, UI_GRAY_WHITE);
     ui_draw_round_rect(fb, connection, 24, 0x98);
     char name[64];
     snprintf(name, sizeof(name), "%s", s_mode == READ_PICO_TRANSFER_MODE_AP ? s_status.ssid : s_status.wifi_ssid);
-    if (!name[0]) snprintf(name, sizeof(name), "%s", s_mode == READ_PICO_TRANSFER_MODE_AP ? "Mstupid 热点" : "已保存的 WiFi");
+    if (!name[0]) snprintf(name, sizeof(name), "%s", s_mode == READ_PICO_TRANSFER_MODE_AP ? VI("Hotspot Mstupid", "Mstupid 热点") : VI("Wi-Fi đã lưu", "已保存的 WiFi"));
     fit_label(name, 26, 420);
     ui_text(fb, 66, 190, 26, name, EPD_DRAW_ALIGN_LEFT, false);
     ui_text(fb, 66, 236, 19,
-            s_mode == READ_PICO_TRANSFER_MODE_AP ? "口令：" READ_PICO_TRANSFER_PASSWORD :
-            s_status.network_ready ? "设备已连接；手机需同网" :
-            s_start_pending || s_status.state == READ_PICO_TRANSFER_STARTING ? "正在连接已保存网络…" :
-            s_status.wifi_configured ? "已保存，尚未连接" : "尚未选择 WiFi",
+            s_mode == READ_PICO_TRANSFER_MODE_AP ? VI("Mật khẩu: ", "口令：") READ_PICO_TRANSFER_PASSWORD :
+            s_status.network_ready ? VI("Đã kết nối; điện thoại cần chung mạng Wi-Fi", "设备已连接；手机需同网") :
+            s_start_pending || s_status.state == READ_PICO_TRANSFER_STARTING ? VI("Đang nối Wi-Fi đã lưu…", "正在连接已保存网络…") :
+            s_status.wifi_configured ? VI("Đã lưu, chưa kết nối", "已保存，尚未连接") : VI("Chưa chọn Wi-Fi", "尚未选择 WiFi"),
             EPD_DRAW_ALIGN_LEFT, false);
-    ui_text_vc(fb, 605, 234, 20, s_status.network_ready ? "服务已开启" : "准备中", EPD_DRAW_ALIGN_RIGHT, false);
+    ui_text_vc(fb, 605, 234, 20, s_status.network_ready ? VI("Dịch vụ đang chạy", "服务已开启") : VI("Đang chuẩn bị", "准备中"), EPD_DRAW_ALIGN_RIGHT, false);
     int url_px = UI_PX_CAPTION;
     while (url_px > 14 && ttf_text_width_px(url_px, s_status.url) > 560) --url_px;
     if (s_status.network_ready && s_qr_ready)
         ui_wifi_qr_draw(fb, (EpdRect){222, 330, 240, 240});
     else {
         ui_draw_round_rect(fb, (EpdRect){222, 330, 240, 240}, 8, 0xa0);
-        ui_text_vc(fb, 342, 450, 22, s_start_pending ? "正在生成二维码…" : "等待网络地址…", EPD_DRAW_ALIGN_CENTER, false);
+        ui_text_vc(fb, 342, 450, 22, s_start_pending ? VI("Đang tạo mã QR…", "正在生成二维码…") : VI("Đang chờ địa chỉ IP…", "等待网络地址…"), EPD_DRAW_ALIGN_CENTER, false);
     }
     if (s_mode == READ_PICO_TRANSFER_MODE_AP) {
         ui_text_vc(fb, 342, 583, 20,
-                   s_status.network_ready ? s_status.url : "热点就绪后显示访问地址",
+                   s_status.network_ready ? s_status.url : VI("Địa chỉ web sẽ hiện khi Hotspot sẵn sàng", "热点就绪后显示访问地址"),
                    EPD_DRAW_ALIGN_CENTER, false);
         for (int i = 0; i < 2; ++i) {
             EpdRect tab = control_rect(i);
             ui_fill_round_rect(fb, tab, 18, (s_qr_url == (i == 1)) ? 0x42 : UI_GRAY_WHITE);
             ui_draw_round_rect(fb, tab, 18, 0x92);
             ui_text_vc(fb, tab.x + tab.width / 2, tab.y + tab.height / 2, 21,
-                       i ? "打开传书网页" : "连接 Mstupid 热点", EPD_DRAW_ALIGN_CENTER, s_qr_url == (i == 1));
+                       i ? VI("Mở trang web truyền sách", "打开传书网页") : VI("Kết nối Wi-Fi Mstupid", "连接 Mstupid 热点"), EPD_DRAW_ALIGN_CENTER, s_qr_url == (i == 1));
         }
     } else {
         ui_text_vc(fb, 342, 602, url_px,
-                   s_status.network_ready ? s_status.url : "服务启动后显示访问地址", EPD_DRAW_ALIGN_CENTER, false);
-        ui_text_vc(fb, 342, 642, 18, "手机或电脑扫码后，即可在浏览器上传内容", EPD_DRAW_ALIGN_CENTER, false);
+                   s_status.network_ready ? s_status.url : VI("Địa chỉ web sẽ hiện khi dịch vụ sẵn sàng", "服务启动后显示访问地址"), EPD_DRAW_ALIGN_CENTER, false);
+        ui_text_vc(fb, 342, 642, 18, VI("Quét mã QR hoặc mở link trên điện thoại/PC để gửi sách", "手机或电脑扫码后，即可在浏览器上传内容"), EPD_DRAW_ALIGN_CENTER, false);
     }
     draw_status(fb);
     EpdRect back = control_rect(2);
     if (s_pressed == 2) ui_draw_pressed_round_rect(fb, back, UI_BTN_RADIUS);
     ui_draw_button(fb, back,
                    s_mode == READ_PICO_TRANSFER_MODE_AP && s_status.state == READ_PICO_TRANSFER_ERROR && !s_status.network_ready
-                       ? "重试热点传书" : "停止传输服务", false);
+                       ? VI("Thử bật lại Hotspot", "重试热点传书") : VI("Dừng dịch vụ truyền sách", "停止传输服务"), false);
     transfer_navigation(fb,2);
 }
 static void render(app_ctx_t *ctx,uint8_t *fb) {
@@ -887,13 +888,13 @@ static void on_enter(app_ctx_t* ctx) {
         s_usb_requested = false;
         s_view = TRANSFER_HOME;
         s_usb_start_pending = true;
-        snprintf(s_usb_message, sizeof(s_usb_message), "正在卸载本机 TF 卡并启动 USB…");
+        snprintf(s_usb_message, sizeof(s_usb_message), VI("Đang ngắt thẻ TF trên máy để bật USB…", "正在卸载本机 TF 卡并启动 USB…"));
     } else if (s_hotspot_requested) {
         s_hotspot_requested = false;
         if (!start_hotspot_service()) {
             s_view = TRANSFER_HOME;
             s_status.state = READ_PICO_TRANSFER_ERROR;
-            snprintf(s_method_message, sizeof(s_method_message), "传输正在结束，请稍后再试");
+            snprintf(s_method_message, sizeof(s_method_message), VI("Đang dừng phiên truyền, thử lại sau", "传输正在结束，请稍后再试"));
         }
     } else if (s_wifi_upload_requested) {
         s_wifi_upload_requested = false;
@@ -904,12 +905,12 @@ static void on_enter(app_ctx_t* ctx) {
         else if (s_status.wifi_configured) {
             s_view = TRANSFER_HOME;
             s_status.state = READ_PICO_TRANSFER_ERROR;
-            snprintf(s_method_message, sizeof(s_method_message), "传输正在结束，请稍后再试");
+            snprintf(s_method_message, sizeof(s_method_message), VI("Đang dừng phiên truyền, thử lại sau", "传输正在结束，请稍后再试"));
         }
         else if (!enter_networks()) {
             s_view = TRANSFER_NETWORKS;
             s_scan_pending = false;
-            snprintf(s_network_message, sizeof(s_network_message), "网络正在结束，请稍后再试");
+            snprintf(s_network_message, sizeof(s_network_message), VI("Đang tắt mạng, vui lòng thử lại sau", "网络正在结束，请稍后再试"));
         }
     } else if (s_wifi_setup_requested) {
         s_wifi_setup_requested = false;
@@ -919,7 +920,7 @@ static void on_enter(app_ctx_t* ctx) {
             s_view = TRANSFER_NETWORKS;
             s_saved_configured = s_status.wifi_configured;
             snprintf(s_saved_ssid, sizeof(s_saved_ssid), "%s", s_status.wifi_ssid);
-            snprintf(s_network_message, sizeof(s_network_message), "连接成功");
+            snprintf(s_network_message, sizeof(s_network_message), VI("Kết nối thành công", "连接成功"));
         } else {
             (void)enter_networks();
         }
@@ -1018,7 +1019,7 @@ static app_redraw_t on_tick(app_ctx_t* ctx) {
         s_usb_start_pending = false;
         s_usb_host_connected = usb_storage_connected();
         if (err != ESP_OK)
-            snprintf(s_usb_message, sizeof(s_usb_message), "USB 模式启动失败：%s", esp_err_to_name(err));
+            snprintf(s_usb_message, sizeof(s_usb_message), VI("Bật chế độ USB lỗi: %s", "USB 模式启动失败：%s"), esp_err_to_name(err));
         return APP_REDRAW_PAGE;
     }
     if (usb_storage_active()) return APP_REDRAW_NONE;
@@ -1125,7 +1126,7 @@ static app_redraw_t stop_usb_for_navigation(app_ctx_t *ctx, bool home) {
     if (usb_storage_active()) {
         esp_err_t err = usb_storage_stop();
         if (err != ESP_OK) {
-            snprintf(s_usb_message, sizeof(s_usb_message), "USB 写入未完成：%s，请在电脑弹出后重试", esp_err_to_name(err));
+            snprintf(s_usb_message, sizeof(s_usb_message), VI("Ghi USB chưa xong: %s, hãy tháo an toàn trên PC", "USB 写入未完成：%s，请在电脑弹出后重试"), esp_err_to_name(err));
             return APP_REDRAW_PAGE;
         }
         s_any_changed = true;
@@ -1149,10 +1150,10 @@ static app_redraw_t method_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev)
                     return APP_REDRAW_PAGE;
                 }
             } else if (enter_networks()) return APP_REDRAW_PAGE;
-            snprintf(s_method_message, sizeof(s_method_message), "传输正在结束，请稍后再试");
+            snprintf(s_method_message, sizeof(s_method_message), VI("Đang dừng phiên truyền, thử lại sau", "传输正在结束，请稍后再试"));
         } else if (origin == 1) {
             if (start_hotspot_service()) return APP_REDRAW_PAGE;
-            snprintf(s_method_message, sizeof(s_method_message), "传输正在结束，请稍后再试");
+            snprintf(s_method_message, sizeof(s_method_message), VI("Đang dừng phiên truyền, thử lại sau", "传输正在结束，请稍后再试"));
         }
         return APP_REDRAW_PAGE;
     }
@@ -1284,7 +1285,7 @@ static bool transfer_back_swipe_area(app_ctx_t *ctx,const ui_gesture_event_t *ev
 const app_desc_t app_transfer = {
     .binary_ui = true,.persistent_navigation=true,.navigation_enabled=transfer_edge_back,
     .on_media_lost = transfer_on_media_lost,
-    .title = "传书 Transfer", .detail = "热点或已有 WiFi，浏览器上传", .enter_full = false,
+    .title = VI("Truyền sách", "传书 Transfer"), .detail = VI("Gửi sách qua Wi-Fi, Hotspot hoặc USB", "热点或已有 WiFi，浏览器上传"), .enter_full = false,
     .on_enter = on_enter, .on_exit = transfer_on_exit, .render = render, .present = present,
     .on_tick = on_tick, .on_gesture = on_gesture, .on_key = on_key, .owns_keys = true,
     .menu_handle_enabled = transfer_menu_handle_enabled, .edge_back_enabled = transfer_edge_back,

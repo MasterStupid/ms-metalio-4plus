@@ -75,6 +75,26 @@ static bool advance(uint64_t* state, unsigned char c, const uint64_t masks[128],
     *state = (matched << 1) | 1;
     return (matched & finish) != 0;
 }
+static bool combining_mark(uint32_t cp) {
+    return cp >= 0x0300 && cp <= 0x036f;
+}
+static unsigned char vietnamese_fold(uint32_t cp) {
+    if (cp == 0x0110 || cp == 0x0111) return 'd';
+    if (cp == 0x0102 || cp == 0x0103 || (cp >= 0x00c0 && cp <= 0x00c5) ||
+        (cp >= 0x00e0 && cp <= 0x00e5) || (cp >= 0x1ea0 && cp <= 0x1eb7)) return 'a';
+    if ((cp >= 0x00c8 && cp <= 0x00cb) || (cp >= 0x00e8 && cp <= 0x00eb) ||
+        (cp >= 0x1eb8 && cp <= 0x1ec7)) return 'e';
+    if ((cp >= 0x00cc && cp <= 0x00cf) || (cp >= 0x00ec && cp <= 0x00ef) ||
+        cp == 0x0128 || cp == 0x0129 || (cp >= 0x1ec8 && cp <= 0x1ecb)) return 'i';
+    if ((cp >= 0x00d2 && cp <= 0x00d6) || (cp >= 0x00f2 && cp <= 0x00f6) ||
+        cp == 0x01a0 || cp == 0x01a1 || (cp >= 0x1ecc && cp <= 0x1ee3)) return 'o';
+    if ((cp >= 0x00d9 && cp <= 0x00db) || (cp >= 0x00f9 && cp <= 0x00fb) ||
+        cp == 0x0168 || cp == 0x0169 || cp == 0x01af || cp == 0x01b0 ||
+        (cp >= 0x1ee4 && cp <= 0x1ef1)) return 'u';
+    if (cp == 0x00dd || cp == 0x00fd || cp == 0x00ff ||
+        (cp >= 0x1ef2 && cp <= 0x1ef9)) return 'y';
+    return 0;
+}
 bool read_pico_search_match(const char* filename, const char* query) {
     size_t length, query_length;
     if (!bounded_length(filename, 255, &length) || !bounded_length(query, 64, &query_length) ||
@@ -91,10 +111,15 @@ bool read_pico_search_match(const char* filename, const char* query) {
     while (i < query_length) {
         uint32_t cp;
         if (!utf8(query, query_length, &i, &cp)) return false;
-        if (space(cp)) continue;
+        if (space(cp) || combining_mark(cp)) continue;
         if (cp == 0xfc || cp == 0xdc) cp = 'v';
-        if (cp < 128) cp = lower((unsigned char)cp);
+        else {
+            unsigned char folded = vietnamese_fold(cp);
+            if (folded) cp = folded;
+            else if (cp < 128) cp = lower((unsigned char)cp);
+        }
         if (!letter(cp) && !digit(cp)) return false;
+        if (n >= 64) return false;
         masks[cp] |= UINT64_C(1) << n++;
     }
     if (!n) return true;
@@ -105,12 +130,13 @@ bool read_pico_search_match(const char* filename, const char* query) {
     while (i < length) {
         uint32_t cp;
         if (!utf8(filename, length, &i, &cp)) return false;
-        if (cp < 128) {
-            cp = lower((unsigned char)cp);
-            if (letter(cp) || digit(cp)) {
-                if (advance(&full, cp, masks, finish)) return true;
-                if ((!english_word || digit(cp)) && advance(&initials, cp, masks, finish)) return true;
-                english_word = letter(cp);
+        if (combining_mark(cp)) continue;
+        unsigned char folded = cp < 128 ? lower((unsigned char)cp) : vietnamese_fold(cp);
+        if (cp < 128 || folded) {
+            if (letter(folded) || digit(folded)) {
+                if (advance(&full, folded, masks, finish)) return true;
+                if ((!english_word || digit(folded)) && advance(&initials, folded, masks, finish)) return true;
+                english_word = letter(folded);
             } else {
                 english_word = false;
             }
@@ -137,7 +163,8 @@ bool read_pico_search_match(const char* filename, const char* query) {
 size_t read_pico_search_candidates(const char* syllable, uint32_t* out, size_t cap, size_t skip) {
     if (!syllable || !out || !cap) return 0;
     char normalized[9];
-    size_t n = strnlen(syllable, sizeof(normalized));
+    size_t n = 0;
+    while (n < sizeof(normalized) && syllable[n]) ++n;
     if (!n || n >= sizeof(normalized)) return 0;
     for (size_t i = 0; i < n; ++i) {
         unsigned char c = lower((unsigned char)syllable[i]);

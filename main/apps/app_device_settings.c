@@ -29,6 +29,7 @@
  */
 #if KIIKO_BOARD_METALIO47
 #include "app_content_open.h"
+#include "../ui_lang.h"
 #endif
 #include <stdio.h>
 #include <stdlib.h>
@@ -172,7 +173,7 @@ static app_redraw_t pin_paint(app_ctx_t *ctx, EpdRect area) {
 }
 static app_redraw_t pin_setup_tick(app_ctx_t *ctx) {
     if (s_pinpad.blocked && ctx->now_ms >= s_pin_retry_at) {
-        ui_pinpad_reset(&s_pinpad, NULL, "请重新输入");
+        ui_pinpad_reset(&s_pinpad, NULL, VI("Vui lòng nhập lại", "请重新输入"));
         return pin_paint(ctx, ui_pinpad_entry_area());
     }
     if (!s_pin_pending) return APP_REDRAW_NONE;
@@ -181,15 +182,15 @@ static app_redraw_t pin_setup_tick(app_ctx_t *ctx) {
     esp_err_t error = lock_pin_flow_input(&s_pinflow, s_pinpad.digits);
     if (error == ESP_OK && s_pinflow.step == PIN_FLOW_DONE) {
         pin_setup_close(); s_page = SETTINGS_LOCK_PIN;
-        snprintf(s_notice, sizeof(s_notice), "%s", lock_pin_enabled() ? "锁屏密码已保存" : "锁屏密码已关闭");
+        snprintf(s_notice, sizeof(s_notice), "%s", lock_pin_enabled() ? VI("Đã lưu mật khẩu khóa máy", "锁屏密码已保存") : VI("Đã tắt mật khẩu khóa máy", "锁屏密码已关闭"));
         return APP_REDRAW_PAGE;
     }
-    const char *notice = error == ESP_OK ? "" : error == ESP_ERR_INVALID_RESPONSE ? "两次输入不同，请重设" :
-        error == ESP_ERR_INVALID_ARG ? "原密码不正确，请重试" : "保存失败，请重试";
+    const char *notice = error == ESP_OK ? "" : error == ESP_ERR_INVALID_RESPONSE ? VI("Hai lần nhập không khớp, đặt lại", "两次输入不同，请重设") :
+        error == ESP_ERR_INVALID_ARG ? VI("Mật khẩu cũ không đúng, thử lại", "原密码不正确，请重试") : VI("Lưu thất bại, vui lòng thử lại", "保存失败，请重试");
     ui_pinpad_reset(&s_pinpad, lock_pin_flow_title(&s_pinflow), notice);
     if (error == ESP_ERR_INVALID_ARG && prior == PIN_FLOW_OLD && ++s_pin_failures >= 3) {
         s_pin_failures = 0; s_pin_retry_at = ctx->now_ms + 10000;
-        snprintf(s_pinpad.notice, sizeof(s_pinpad.notice), "请等待 10 秒后重试"); s_pinpad.blocked = true;
+        snprintf(s_pinpad.notice, sizeof(s_pinpad.notice), VI("Vui lòng chờ 10 giây rồi thử lại", "请等待 10 秒后重试")); s_pinpad.blocked = true;
     }
     return pin_paint(ctx, (EpdRect){122, 218, 440, 247});
 }
@@ -296,7 +297,7 @@ static void upgrade_schedule(bool downloading, uint32_t now) {
     s_update.busy = true;
     s_update.received = 0;
     snprintf(s_update.message, sizeof(s_update.message), "%s", downloading
-        ? "正在下载，短暂断网会自动重连" : "正在连接并检查更新");
+        ? VI("Đang tải, tự nối lại nếu rớt mạng", "正在下载，短暂断网会自动重连") : VI("Đang kết nối và kiểm tra cập nhật", "正在连接并检查更新"));
     s_upgrade_offer_pending = !downloading;
     upgrade_remember(now);
 }
@@ -312,7 +313,7 @@ static app_redraw_t upgrade_start_pending(void) {
     s_update.busy = false;
     if (s_update.state != PICO_UPDATE_FAILED) s_update.message[0] = 0;
     s_update.state = PICO_UPDATE_FAILED;
-    if (!s_update.message[0]) snprintf(s_update.message, sizeof(s_update.message), "无法开始升级，请退出传书后重试");
+    if (!s_update.message[0]) snprintf(s_update.message, sizeof(s_update.message), VI("Không thể cập nhật, hãy thoát truyền sách", "无法开始升级，请退出传书后重试"));
     snprintf(s_upgrade_notice, sizeof(s_upgrade_notice), "%s", s_update.message);
     return APP_REDRAW_PAGE;
 }
@@ -342,7 +343,7 @@ static void draw_upgrade_notes(uint8_t *fb) {
     const char *cursor = s_update.release.notes;
     char line[sizeof(s_update.release.notes)];
     if (!*cursor) {
-        ui_text_fixed(fb, 60, 530, 26, "本次更新暂无说明", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text_fixed(fb, 60, 530, 26, VI("Không có ghi chú cho bản cập nhật này", "本次更新暂无说明"), EPD_DRAW_ALIGN_LEFT, false);
         return;
     }
     for (int row = 0; row < 6 && upgrade_note_line(&cursor, line, sizeof(line)); ++row) {
@@ -365,7 +366,7 @@ static EpdRect upgrade_confirm_button(bool online, bool accept) {
 // English: Local TF installation runs on the display's UI task; release caches/rails before flash writes.
 static esp_err_t install_local_update(void) {
     if (!(book_cover_jobs_quiesce(2000) && ui_avatar_quiesce(2000))) {
-        snprintf(s_upgrade_notice,sizeof(s_upgrade_notice),"封面任务正在收尾，请稍后重试");
+        snprintf(s_upgrade_notice,sizeof(s_upgrade_notice),VI("Đang xử lý ảnh bìa, thử lại sau", "封面任务正在收尾，请稍后重试"));
         return ESP_ERR_NOT_FINISHED;
     }
     app_home_cover_mode_changed();
@@ -430,7 +431,7 @@ static char s_editor[96], s_editor_notice[80];
 static ui_text_edit_t s_editor_input;
 static bool s_editor_signature;
 static const char *system_font_label(const char *path) {
-    if (!path || !path[0]) return "思源黑体";
+    if (!path || !path[0]) return VI("Be Vietnam Pro", "思源黑体");
     const char *name = strrchr(path, '/');
     name = name ? name + 1 : path;
     static char stem[TTF_FONT_NAME_MAX];
@@ -445,7 +446,7 @@ static const char *system_font_label(const char *path) {
     size_t len = strlen(stem);
     if (len >= 4 && !strcasecmp(stem + len - 4, ".ttf")) stem[len - 4] = 0;
 #endif
-    if (!strcasecmp(stem, "Hei")) return "思源黑体（TF 卡）";
+    if (!strcasecmp(stem, "Hei")) return VI("Font TF", "思源黑体（TF 卡）");
     return ttf_font_localized_name(stem);
 }
 typedef struct {
@@ -478,20 +479,20 @@ static EpdRect system_font_sync_button(bool sync) { return (EpdRect){sync ? 351 
 static void draw_system_font_sync(uint8_t *fb) {
     // 仅一个有界弹窗，不额外打开阅读字体。/ One bounded dialog; never load the reading face here.
     settings_card(fb,(EpdRect){48,389,588,401},28,UI_GRAY_WHITE,0x58);
-    ui_text_fixed_vc(fb,342,448,32,"同步到阅读字体？",EPD_DRAW_ALIGN_CENTER,false);
-    char name[80]; snprintf(name,sizeof(name),"已选择「%s」",system_font_label(s_font_sync_path));
+    ui_text_fixed_vc(fb,342,448,32,VI("Đồng bộ sang font đọc sách?", "同步到阅读字体？"),EPD_DRAW_ALIGN_CENTER,false);
+    char name[80]; snprintf(name,sizeof(name),VI("Đã chọn “%s”", "已选择「%s」"),system_font_label(s_font_sync_path));
     while (ui_text_fixed_width_px(27,name) > 520 && strlen(name) > 6) {
         size_t n = strlen(name) - 1;
         while (n && ((unsigned char)name[n] & 0xc0) == 0x80) --n;
         name[n] = 0;
     }
     ui_text_fixed_vc(fb,342,516,27,name,EPD_DRAW_ALIGN_CENTER,false);
-    ui_text_fixed_vc(fb,342,570,24,"是否让阅读正文也使用这个字体？",EPD_DRAW_ALIGN_CENTER,false);
-    ui_text_fixed_vc(fb,342,614,23,s_notice[0]?s_notice:"不同步时，保留原来的阅读字体。",EPD_DRAW_ALIGN_CENTER,false);
+    ui_text_fixed_vc(fb,342,570,24,VI("Áp dụng font này cho cả nội dung sách?", "是否让阅读正文也使用这个字体？"),EPD_DRAW_ALIGN_CENTER,false);
+    ui_text_fixed_vc(fb,342,614,23,s_notice[0]?s_notice:VI("Nếu không, vẫn giữ font đọc hiện tại.", "不同步时，保留原来的阅读字体。"),EPD_DRAW_ALIGN_CENTER,false);
     for (int i=0;i<2;++i) {
         EpdRect r=system_font_sync_button(i);
         settings_card(fb,r,20,i ? UI_GRAY_BLACK : UI_GRAY_WHITE,0x58);
-        ui_text_fixed_vc(fb,r.x+r.width/2,r.y+r.height/2,25,i ? "同步阅读字体" : "仅系统字体",EPD_DRAW_ALIGN_CENTER,i);
+        ui_text_fixed_vc(fb,r.x+r.width/2,r.y+r.height/2,25,i ? VI("Đồng bộ cả hai", "同步阅读字体") : VI("Chỉ font hệ thống", "仅系统字体"),EPD_DRAW_ALIGN_CENTER,i);
     }
 }
 static int s_year, s_month, s_day, s_hour, s_minute;
@@ -609,7 +610,11 @@ static void time_open(void) {
         s_year = year; s_month = m; s_day = day; s_hour = s_minute = 0;
     } else {
         struct tm date;
+#if KIIKO_BOARD_METALIO47
+        time_t local = now + 7 * 3600;
+#else
         time_t local = now + 8 * 3600;
+#endif
         gmtime_r(&local, &date);
         s_year = date.tm_year + 1900; s_month = date.tm_mon + 1; s_day = date.tm_mday;
         s_hour = date.tm_hour; s_minute = date.tm_min;
@@ -629,8 +634,13 @@ static void time_adjust(int field, int step) {
 }
 
 static bool time_save(void) {
+#if KIIKO_BOARD_METALIO47
+    int64_t epoch = civil_days(s_year, s_month, s_day) * 86400 +
+                    s_hour * 3600 + s_minute * 60 - 7 * 3600;
+#else
     int64_t epoch = civil_days(s_year, s_month, s_day) * 86400 +
                     s_hour * 3600 + s_minute * 60 - 8 * 3600;
+#endif
     if (epoch < 1704067200 || epoch > 4102444799LL) return false;
     struct timeval tv = {.tv_sec = (time_t)epoch, .tv_usec = 0};
     if (settimeofday(&tv, NULL)) return false;
@@ -640,10 +650,10 @@ static bool time_save(void) {
     if (err == ESP_OK) err = read_pico_pmu_cmd(PMU_CMD_TIME_GET, NULL, 0);
     const pmu_snapshot_t *pmu = read_pico_pmu_get();
     if (err != ESP_OK || !pmu || !pmu->time_synced) {
-        snprintf(s_notice, sizeof(s_notice), "系统时间已设置，PMU 同步失败");
+        snprintf(s_notice, sizeof(s_notice), VI("Đã đặt giờ máy, đồng bộ PMU lỗi", "系统时间已设置，PMU 同步失败"));
         return false;
     }
-    snprintf(s_notice, sizeof(s_notice), "时间已保存，并同步到电源管理芯片");
+    snprintf(s_notice, sizeof(s_notice), VI("Đã lưu giờ và đồng bộ chip nguồn", "时间已保存，并同步到电源管理芯片"));
     s_page = SETTINGS_TIME;
     return true;
 }
@@ -995,12 +1005,12 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
 #if KIIKO_BOARD_METALIO47
     if(s_page==SETTINGS_ONLINE_FONTS){ui_online_fonts_draw(&s_online_fonts,fb);return;}
     if(s_page==SETTINGS_FRONTLIGHT) {
-        epd_fill_rect((EpdRect){0,0,684,1216},UI_GRAY_WHITE,fb); back_header(fb,"前光与振动");
+        epd_fill_rect((EpdRect){0,0,684,1216},UI_GRAY_WHITE,fb); back_header(fb,VI("Đèn nền & Rung", "前光与振动"));
         char value[48]; snprintf(value,sizeof(value),"%u%%",metalio_brightness());
-        row(fb,300,"亮度",value); row(fb,390,"降低 10%","增加 10%");
-        snprintf(value,sizeof(value),"%u%%",metalio_warmth()); row(fb,530,"暖光比例",value);
-        row(fb,620,"冷光","暖光"); row(fb,750,"前光",metalio_frontlight_enabled()?"开启":"关闭");
-        row(fb,850,"触摸振动",metalio_haptic_enabled()?"开启":"关闭");
+        row(fb,300,VI("Độ sáng", "亮度"),value); row(fb,390,VI("Giảm 10%", "降低 10%"),VI("Tăng 10%", "增加 10%"));
+        snprintf(value,sizeof(value),"%u%%",metalio_warmth()); row(fb,530,VI("Độ ấm ánh sáng", "暖光比例"),value);
+        row(fb,620,VI("Trắng lạnh", "冷光"),VI("Vàng ấm", "暖光")); row(fb,750,VI("Đèn nền", "前光"),metalio_frontlight_enabled()?VI("Bật", "开启"):VI("Tắt", "关闭"));
+        row(fb,850,VI("Rung phản hồi", "触摸振动"),metalio_haptic_enabled()?VI("Bật", "开启"):VI("Tắt", "关闭"));
         settings_navigation(fb); return;
     }
 #else
@@ -1010,15 +1020,15 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
     ui_clear_page(fb);
     if (s_page == SETTINGS_FACTORY_RESET) {
         ui_nav_status(fb);
-        back_header(fb,"恢复出厂设置");
+        back_header(fb,VI("Khôi phục cài đặt gốc", "恢复出厂设置"));
         ui_text_box(fb,(EpdRect){54,260,576,170},26,
-            "重置系统偏好、资料卡、WiFi、蓝牙配对和锁屏密码。",EPD_DRAW_ALIGN_LEFT,false);
+            VI("Đặt lại cài đặt, hồ sơ, Wi-Fi, Bluetooth và mật khẩu.", "重置系统偏好、资料卡、WiFi、蓝牙配对和锁屏密码。"),EPD_DRAW_ALIGN_LEFT,false);
         ui_text_box(fb,(EpdRect){54,450,576,170},23,
-            "保留书籍、字体、图片、阅读记录和硬件校准。",EPD_DRAW_ALIGN_LEFT,false);
-        if(s_reset_confirm)ui_text_box(fb,(EpdRect){54,645,576,80},23,"确认后将恢复默认设置并重启。",EPD_DRAW_ALIGN_LEFT,false);
+            VI("Giữ nguyên sách, font, ảnh, tiến độ đọc và VCOM.", "保留书籍、字体、图片、阅读记录和硬件校准。"),EPD_DRAW_ALIGN_LEFT,false);
+        if(s_reset_confirm)ui_text_box(fb,(EpdRect){54,645,576,80},23,VI("Xác nhận sẽ khôi phục mặc định và khởi động lại.", "确认后将恢复默认设置并重启。"),EPD_DRAW_ALIGN_LEFT,false);
         if(s_reset_notice[0])ui_text_box(fb,(EpdRect){54,735,576,90},21,s_reset_notice,EPD_DRAW_ALIGN_LEFT,false);
-        ui_draw_button(fb,(EpdRect){54,850,576,78},s_reset_pending?"正在恢复…":s_reset_confirm?"确认恢复并重启":"恢复出厂设置",true);
-        ui_draw_button(fb,(EpdRect){54,950,576,78},"取消",false);
+        ui_draw_button(fb,(EpdRect){54,850,576,78},s_reset_pending?VI("Đang khôi phục…", "正在恢复…"):s_reset_confirm?VI("Khôi phục & Khởi động lại", "确认恢复并重启"):VI("Khôi phục cài đặt gốc", "恢复出厂设置"),true);
+        ui_draw_button(fb,(EpdRect){54,950,576,78},VI("Huỷ", "取消"),false);
         settings_navigation(fb);return;
     }
 
@@ -1027,71 +1037,71 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
     ui_nav_status(fb);
 #if KIIKO_BOARD_METALIO47
     if (s_page == SETTINGS_SD_RECOVERY) {
-        back_header(fb,"内存卡恢复");
-        ui_text_fixed(fb,54,270,26,"重新检测内存卡与导入字体",EPD_DRAW_ALIGN_LEFT,false);
-        ui_text_fixed(fb,54,325,23,"依次尝试降频、单线等兼容方式",EPD_DRAW_ALIGN_LEFT,false);
-        ui_text_fixed(fb,54,380,23,"不格式化，不清除书籍和设置",EPD_DRAW_ALIGN_LEFT,false);
+        back_header(fb,VI("Khôi phục thẻ nhớ TF", "内存卡恢复"));
+        ui_text_fixed(fb,54,270,26,VI("Quét lại thẻ nhớ TF và danh sách font", "重新检测内存卡与导入字体"),EPD_DRAW_ALIGN_LEFT,false);
+        ui_text_fixed(fb,54,325,23,VI("Tự thử các chế độ tương thích an toàn", "依次尝试降频、单线等兼容方式"),EPD_DRAW_ALIGN_LEFT,false);
+        ui_text_fixed(fb,54,380,23,VI("Không định dạng, giữ nguyên sách & cài đặt", "不格式化，不清除书籍和设置"),EPD_DRAW_ALIGN_LEFT,false);
         app_sd_recovery_status_t status=app_sd_recovery_status();
-        const char *message="挂卡失败或字体未显示时，可手动重试";
+        const char *message=VI("Dùng khi máy chưa nhận thẻ TF hoặc thiếu font", "挂卡失败或字体未显示时，可手动重试");
         switch(status.phase) {
-            case APP_SD_RECOVERY_PREPARE: message="正在释放内存卡资源…";break;
-            case APP_SD_RECOVERY_WAIT: message="正在等待存储任务结束…";break;
-            case APP_SD_RECOVERY_MOUNT: message="正在重新挂载，请勿拔卡…";break;
-            case APP_SD_RECOVERY_FONTS: message="已挂载，正在重新识别字体…";break;
-            case APP_SD_RECOVERY_DONE: message="内存卡已恢复挂载";break;
-            case APP_SD_RECOVERY_FAILED: message="恢复未完成，可稍后重试";break;
+            case APP_SD_RECOVERY_PREPARE: message=VI("Đang giải phóng tài nguyên thẻ TF…", "正在释放内存卡资源…");break;
+            case APP_SD_RECOVERY_WAIT: message=VI("Đang chờ tác vụ lưu trữ kết thúc…", "正在等待存储任务结束…");break;
+            case APP_SD_RECOVERY_MOUNT: message=VI("Đang gắn lại thẻ TF, không rút thẻ…", "正在重新挂载，请勿拔卡…");break;
+            case APP_SD_RECOVERY_FONTS: message=VI("Đã gắn thẻ, đang quét lại font…", "已挂载，正在重新识别字体…");break;
+            case APP_SD_RECOVERY_DONE: message=VI("Đã khôi phục thẻ nhớ TF thành công", "内存卡已恢复挂载");break;
+            case APP_SD_RECOVERY_FAILED: message=VI("Khôi phục chưa xong, vui lòng thử lại", "恢复未完成，可稍后重试");break;
             default: break;
         }
         ui_text_fixed(fb,54,510,25,message,EPD_DRAW_ALIGN_LEFT,false);
         if(status.phase==APP_SD_RECOVERY_DONE) {
-            char fonts[64];snprintf(fonts,sizeof(fonts),"已识别 %d 款导入字体",status.fonts);
+            char fonts[64];snprintf(fonts,sizeof(fonts),VI("Đã nhận %d font trên thẻ nhớ", "已识别 %d 款导入字体"),status.fonts);
             ui_text_fixed(fb,54,575,24,fonts,EPD_DRAW_ALIGN_LEFT,false);
             if(!status.selected_font_ready)
-                ui_text_fixed(fb,54,635,22,"原选字体未能加载，请重新选择",EPD_DRAW_ALIGN_LEFT,false);
+                ui_text_fixed(fb,54,635,22,VI("Font cũ không tải được, hãy chọn lại", "原选字体未能加载，请重新选择"),EPD_DRAW_ALIGN_LEFT,false);
         } else if(status.phase==APP_SD_RECOVERY_FAILED) {
             ui_text_fixed(fb,54,575,21,esp_err_to_name(status.error),EPD_DRAW_ALIGN_LEFT,false);
-            ui_text_fixed(fb,54,635,22,"请检查卡是否插好，或更换内存卡",EPD_DRAW_ALIGN_LEFT,false);
+            ui_text_fixed(fb,54,635,22,VI("Kiểm tra khe cắm hoặc thử thẻ TF khác", "请检查卡是否插好，或更换内存卡"),EPD_DRAW_ALIGN_LEFT,false);
         }
         if(s_sd_notice[0])ui_text_box(fb,(EpdRect){54,710,576,110},22,s_sd_notice,EPD_DRAW_ALIGN_LEFT,false);
-        ui_draw_button(fb,sd_recovery_button(),app_sd_recovery_busy()?"正在恢复…":"开始恢复",false);
+        ui_draw_button(fb,sd_recovery_button(),app_sd_recovery_busy()?VI("Đang khôi phục…", "正在恢复…"):VI("Bắt đầu khôi phục", "开始恢复"),false);
         settings_navigation(fb);return;
     }
 #endif
     if (s_page == SETTINGS_LOCK_PIN) {
-        back_header(fb, "锁屏密码");
-        row(fb, 266, "四位数字密码", !lock_pin_available() ? "暂不可用" : lock_pin_enabled() ? "已开启" : "已关闭");
-        if (!lock_pin_available()) ui_text_vc(fb, 342, 408, 24, "锁屏设置暂不可用", EPD_DRAW_ALIGN_CENTER, false);
+        back_header(fb, VI("Mật khẩu khóa máy", "锁屏密码"));
+        row(fb, 266, VI("Mã PIN 4 chữ số", "四位数字密码"), !lock_pin_available() ? VI("Không khả dụng", "暂不可用") : lock_pin_enabled() ? VI("Đang bật", "已开启") : VI("Đang tắt", "已关闭"));
+        if (!lock_pin_available()) ui_text_vc(fb, 342, 408, 24, VI("Cài đặt khóa máy tạm không khả dụng", "锁屏设置暂不可用"), EPD_DRAW_ALIGN_CENTER, false);
         else if (lock_pin_enabled()) {
-            row(fb, 406, "修改密码", "验证原密码  ›");
-            row(fb, 512, "关闭密码", "验证原密码  ›");
+            row(fb, 406, VI("Đổi mật khẩu", "修改密码"), VI("Nhập mã cũ  ›", "验证原密码  ›"));
+            row(fb, 512, VI("Tắt mật khẩu", "关闭密码"), VI("Nhập mã cũ  ›", "验证原密码  ›"));
 #if KIIKO_BOARD_METALIO47
             const unsigned grace=app_settings_pin_grace_code();
-            const char *text=grace==1?"5 分钟":grace==2?"1 小时":grace==3?"8 小时":grace==4?"24 小时":"关闭";
-            row(fb,pin_grace_row().y+12,"解锁宽限期",text);
+            const char *text=grace==1?VI("5 phút", "5 分钟"):grace==2?VI("1 giờ", "1 小时"):grace==3?VI("8 giờ", "8 小时"):grace==4?VI("24 giờ", "24 小时"):VI("Tắt", "关闭");
+            row(fb,pin_grace_row().y+12,VI("Miễn nhập PIN trong", "解锁宽限期"),text);
 #endif
-        } else row(fb, 406, "开启密码", "设置四位密码  ›");
+        } else row(fb, 406, VI("Bật mật khẩu", "开启密码"), VI("Đặt mã 4 số  ›", "设置四位密码  ›"));
 #if KIIKO_BOARD_METALIO47
         if(s_notice[0])ui_text_vc(fb,342,730,23,s_notice,EPD_DRAW_ALIGN_CENTER,false);
-        ui_text_vc(fb,342,800,21,"修改和关闭密码需验证原密码",EPD_DRAW_ALIGN_CENTER,false);
+        ui_text_vc(fb,342,800,21,VI("Cần nhập mã PIN cũ để đổi hoặc tắt", "修改和关闭密码需验证原密码"),EPD_DRAW_ALIGN_CENTER,false);
 #else
         if (s_notice[0]) ui_text_vc(fb, 342, 680, 23, s_notice, EPD_DRAW_ALIGN_CENTER, false);
-        ui_text_vc(fb, 342, 752, 21, "修改和关闭密码需验证原密码", EPD_DRAW_ALIGN_CENTER, false);
+        ui_text_vc(fb, 342, 752, 21, VI("Cần nhập mã PIN cũ để đổi hoặc tắt", "修改和关闭密码需验证原密码"), EPD_DRAW_ALIGN_CENTER, false);
 #endif
         settings_navigation(fb); return;
     }
     if (s_page == SETTINGS_PROFILE) {
-        back_header(fb, "个人资料");
-        ui_text(fb, 42, 214, 21, "自定义名称与头像", EPD_DRAW_ALIGN_LEFT, false);
-        row(fb, 266, "设备名称", app_settings_device_name());
-        row(fb, 366, "更换头像", app_settings_avatar_path()[0] ? "已选择图片  ›" : "默认图标  ›");
+        back_header(fb, VI("Hồ sơ thiết bị", "个人资料"));
+        ui_text(fb, 42, 214, 21, VI("Tuỳ chỉnh tên máy và ảnh đại diện", "自定义名称与头像"), EPD_DRAW_ALIGN_LEFT, false);
+        row(fb, 266, VI("Tên thiết bị", "设备名称"), app_settings_device_name());
+        row(fb, 366, VI("Đổi ảnh đại diện", "更换头像"), app_settings_avatar_path()[0] ? VI("Đã chọn ảnh  ›", "已选择图片  ›") : VI("Biểu tượng mặc định  ›", "默认图标  ›"));
         settings_navigation(fb);
         return;
     }
     if (s_page == SETTINGS_AVATAR) {
-        back_header(fb, "选择头像");
-        section(fb, 232, "TF 卡 pictures 文件夹中的 JPG / PNG 图片");
-        row(fb, 270, "使用默认图标", app_settings_avatar_path()[0] ? "选择  ›" : "当前  ✓");
-        if (!s_wallpaper_count) ui_text(fb, 52, 384, 23, "未找到图片，请放入 pictures 文件夹", EPD_DRAW_ALIGN_LEFT, false);
+        back_header(fb, VI("Chọn ảnh đại diện", "选择头像"));
+        section(fb, 232, VI("Ảnh JPG / PNG trong thư mục /pictures thẻ TF", "TF 卡 pictures 文件夹中的 JPG / PNG 图片"));
+        row(fb, 270, VI("Dùng biểu tượng mặc định", "使用默认图标"), app_settings_avatar_path()[0] ? VI("Chọn  ›", "选择  ›") : VI("• Đang dùng", "当前  ✓"));
+        if (!s_wallpaper_count) ui_text(fb, 52, 384, 23, VI("Chưa thấy ảnh, hãy chép vào /pictures", "未找到图片，请放入 pictures 文件夹"), EPD_DRAW_ALIGN_LEFT, false);
         for (int i = 0; i < 7; ++i) {
             int index = s_wallpaper_page * 7 + i;
             if (index >= s_wallpaper_count) break;
@@ -1107,9 +1117,9 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         return;
     }
     if (s_page == SETTINGS_TEXT_EDIT) {
-        back_header(fb, s_editor_signature ? "状态栏签名" : "设备名称");
-        ui_text(fb, 642, 95, 24, "完成", EPD_DRAW_ALIGN_RIGHT, false);
-        ui_text(fb, 36, 201, 21, s_editor_signature ? "状态栏中间显示，留空则隐藏" : "显示在设置页的资料卡", EPD_DRAW_ALIGN_LEFT, false);
+        back_header(fb, s_editor_signature ? VI("Chữ ký thanh trạng thái", "状态栏签名") : VI("Tên thiết bị", "设备名称"));
+        ui_text(fb, 642, 95, 24, VI("Xong", "完成"), EPD_DRAW_ALIGN_RIGHT, false);
+        ui_text(fb, 36, 201, 21, s_editor_signature ? VI("Hiển thị giữa thanh trên cùng (để trống để ẩn)", "状态栏中间显示，留空则隐藏") : VI("Hiển thị trên thẻ hồ sơ trong Cài đặt", "显示在设置页的资料卡"), EPD_DRAW_ALIGN_LEFT, false);
         ui_text_input_draw(fb, &s_editor_input, (EpdRect){36, 243, 612, 82}, 28, false, NULL);
         if (s_editor_notice[0]) ui_text_fixed_vc(fb, 36, 510, 22, s_editor_notice, EPD_DRAW_ALIGN_LEFT, false);
         ui_keyboard_draw(fb, UI_SYSTEM_KEYBOARD_TOP);
@@ -1117,8 +1127,8 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         return;
     }
     if (s_page == SETTINGS_SHELF_STYLE) {
-        static const char *const styles[] = {"深色书轨", "亚克力书架", "液态玻璃书架", "列表书架"};
-        static const char *const descriptions[] = {"每页 9 本", "每页 9 本", "薄玻璃挡条 · 每页 9 本", "作者与进度 · 每页 4 本"};
+        static const char *const styles[] = {VI("Kệ gỗ tối", "深色书轨"), VI("Kệ Acrylic", "亚克力书架"), VI("Kệ kính mờ", "液态玻璃书架"), VI("Danh sách", "列表书架")};
+        static const char *const descriptions[] = {VI("9 cuốn / trang", "每页 9 本"), VI("9 cuốn / trang", "每页 9 本"), VI("Thanh kính mỏng · 9 cuốn / trang", "薄玻璃挡条 · 每页 9 本"), VI("Tác giả & tiến độ · 4 cuốn / trang", "作者与进度 · 每页 4 本")};
         for (int i = 0; i < SHELF_STYLE_CHOICES; ++i) {
             int y = 263 + i * 253 - s_style_scroll;
             if (y + 230 < 242 || y >= settings_viewport_end()) continue;
@@ -1138,17 +1148,17 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         ui_fill_rect_fast((EpdRect){0,0,UI_LOCK_WIDTH,242},UI_GRAY_WHITE,fb);
         ui_fill_rect_fast((EpdRect){0,settings_viewport_end(),UI_LOCK_WIDTH,UI_LOCK_HEIGHT-settings_viewport_end()},UI_GRAY_WHITE,fb);
         ui_nav_status(fb);ui_nav_back(fb,36,79);
-        ui_text_vc(fb,342,107,34,"书架样式",EPD_DRAW_ALIGN_CENTER,false);
-        ui_text(fb,36,207,23,"选择书架外观与排列方式",EPD_DRAW_ALIGN_LEFT,false);
+        ui_text_vc(fb,342,107,34,VI("Kiểu tủ sách", "书架样式"),EPD_DRAW_ALIGN_CENTER,false);
+        ui_text(fb,36,207,23,VI("Chọn giao diện và bố cục tủ sách", "选择书架外观与排列方式"),EPD_DRAW_ALIGN_LEFT,false);
         settings_navigation(fb);
         return;
     }
     if (s_page == SETTINGS_TIME_EDIT) {
         ui_nav_back(fb, 36, 79);
-        ui_text(fb, 36, 151, 47, "日期与时间", EPD_DRAW_ALIGN_LEFT, false);
-        ui_text(fb, 36, 216, 23, "北京时间 · UTC+8", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 36, 151, 47, VI("Ngày & Giờ", "日期与时间"), EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 36, 216, 23, VI("Giờ Việt Nam · UTC+7", "北京时间 · UTC+8"), EPD_DRAW_ALIGN_LEFT, false);
         ui_hairline(fb, 259, 36, 612, UI_GRAY_LIGHT);
-        static const char *const labels[] = {"年", "月", "日", "时", "分"};
+        static const char *const labels[] = {VI("Năm", "年"), VI("Tháng", "月"), VI("Ngày", "日"), VI("Giờ", "时"), VI("Phút", "分")};
         int values[] = {s_year, s_month, s_day, s_hour, s_minute};
         for (int i = 0; i < 5; ++i) {
             int x = 36 + i * 122;
@@ -1160,23 +1170,23 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             ui_draw_control_frame(fb, (EpdRect){x, 535, 106, 62}, 8, UI_GRAY_BLACK);
             ui_text_vc(fb, x + 53, 566, 30, "−", EPD_DRAW_ALIGN_CENTER, false);
         }
-        ui_text(fb, 36, 649, 23, "点上方 + 或下方 − 调整数字", EPD_DRAW_ALIGN_LEFT, false);
-        ui_draw_button(fb, (EpdRect){36, 767, 612, 78}, "保存时间", false);
-        ui_draw_button(fb, (EpdRect){36, 874, 612, 78}, "取消", false);
+        ui_text(fb, 36, 649, 23, VI("Chạm + ở trên hoặc − ở dưới để chỉnh", "点上方 + 或下方 − 调整数字"), EPD_DRAW_ALIGN_LEFT, false);
+        ui_draw_button(fb, (EpdRect){36, 767, 612, 78}, VI("Lưu ngày giờ", "保存时间"), false);
+        ui_draw_button(fb, (EpdRect){36, 874, 612, 78}, VI("Huỷ", "取消"), false);
         if (s_notice[0]) ui_text(fb, 36, 996, 22, s_notice, EPD_DRAW_ALIGN_LEFT, false);
         return;
     }
     if (s_page == SETTINGS_WIFI) {
         back_header(fb, "WiFi");
-        section(fb, 253, "已保存网络");
-        row(fb, 296, s_main_wifi_saved ? s_main_wifi : "尚未配置", s_main_wifi_saved ? "已保存" : "");
-        row(fb, 408, "连接或更改网络", "前往传输  ›");
-        ui_text(fb, 54, 529, 21, "配网后可在日期与时间中进行 WiFi 对时。", EPD_DRAW_ALIGN_LEFT, false);
+        section(fb, 253, VI("Mạng Wi-Fi đã lưu", "已保存网络"));
+        row(fb, 296, s_main_wifi_saved ? s_main_wifi : VI("Chưa cấu hình", "尚未配置"), s_main_wifi_saved ? VI("Đã lưu", "已保存") : "");
+        row(fb, 408, VI("Kết nối hoặc đổi Wi-Fi", "连接或更改网络"), VI("Mở mục Wi-Fi  ›", "前往传输  ›"));
+        ui_text(fb, 54, 529, 21, VI("Sau khi kết nối Wi-Fi, bạn có thể đồng bộ giờ tự động.", "配网后可在日期与时间中进行 WiFi 对时。"), EPD_DRAW_ALIGN_LEFT, false);
         settings_navigation(fb);
         return;
     }
     if (s_page == SETTINGS_SYSTEM_FONT) {
-        back_header(fb, "系统字体");
+        back_header(fb, VI("Font hệ thống", "系统字体"));
 #if KIIKO_BOARD_METALIO47
         ui_online_fonts_draw_entry(fb,79);
 #endif
@@ -1184,36 +1194,36 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         settings_card(fb,l.size,22,UI_GRAY_WHITE,0x70);
         char size[16]; snprintf(size,sizeof(size),"%u%%",app_settings_system_font_size());
 #if KIIKO_BOARD_METALIO47
-        ui_text_vc(fb,60,231,27,"系统字号",EPD_DRAW_ALIGN_LEFT,false);
+        ui_text_vc(fb,60,231,27,VI("Cỡ chữ hệ thống", "系统字号"),EPD_DRAW_ALIGN_LEFT,false);
         ui_text_vc(fb,589,231,27,size,EPD_DRAW_ALIGN_RIGHT,false);
-        ui_text_vc(fb,60,285,18,"轻点切换，最大 200%",EPD_DRAW_ALIGN_LEFT,false);
+        ui_text_vc(fb,60,285,18,VI("Chạm để đổi, tối đa 200%", "轻点切换，最大 200%"),EPD_DRAW_ALIGN_LEFT,false);
         ui_draw_icon(fb,619,231,28,UI_ICON_ROTATE_CW,0x38);
 #else
         if (settings_stacked()) {
-            ui_text_vc(fb,60,247,27,"系统字号",EPD_DRAW_ALIGN_LEFT,false);
+            ui_text_vc(fb,60,247,27,VI("Cỡ chữ hệ thống", "系统字号"),EPD_DRAW_ALIGN_LEFT,false);
             ui_text_vc(fb,589,247,27,size,EPD_DRAW_ALIGN_RIGHT,false);
-            ui_text_vc(fb,60,328,18,"轻点切换，最大 200%",EPD_DRAW_ALIGN_LEFT,false);
+            ui_text_vc(fb,60,328,18,VI("Chạm để đổi, tối đa 200%", "轻点切换，最大 200%"),EPD_DRAW_ALIGN_LEFT,false);
         } else {
-            ui_text_vc(fb,58,227,25,"系统字号",EPD_DRAW_ALIGN_LEFT,false);
-            ui_text_vc(fb,58,269,18,"轻点切换，最大 200%",EPD_DRAW_ALIGN_LEFT,false);
+            ui_text_vc(fb,58,227,25,VI("Cỡ chữ hệ thống", "系统字号"),EPD_DRAW_ALIGN_LEFT,false);
+            ui_text_vc(fb,58,269,18,VI("Chạm để đổi, tối đa 200%", "轻点切换，最大 200%"),EPD_DRAW_ALIGN_LEFT,false);
             ui_text_vc(fb,589,247,26,size,EPD_DRAW_ALIGN_RIGHT,false);
         }
         ui_draw_icon(fb,619,247,28,UI_ICON_ROTATE_CW,0x38);
 #endif
-        section(fb,l.preview_title,"效果预览");
+        section(fb,l.preview_title,VI("Xem trước hiển thị", "效果预览"));
         settings_card(fb,l.preview,22,UI_GRAY_WHITE,0x70);
 #if KIIKO_BOARD_METALIO47
-        ui_text_vc(fb,60,l.preview.y+43,29,"阅读，让时间慢下来",EPD_DRAW_ALIGN_LEFT,false);
+        ui_text_vc(fb,60,l.preview.y+43,29,VI("Đọc sách êm dịu mỗi ngày", "阅读，让时间慢下来"),EPD_DRAW_ALIGN_LEFT,false);
         ui_text_vc(fb,60,l.preview.y+112,25,"Aa 123",EPD_DRAW_ALIGN_LEFT,false);
 #else
-        ui_text_vc(fb,60,l.preview.y+(settings_stacked()?68:51),29,"阅读，让时间慢下来",EPD_DRAW_ALIGN_LEFT,false);
+        ui_text_vc(fb,60,l.preview.y+(settings_stacked()?68:51),29,VI("Đọc sách êm dịu mỗi ngày", "阅读，让时间慢下来"),EPD_DRAW_ALIGN_LEFT,false);
         ui_text_vc(fb,60,l.preview.y+(settings_stacked()?151:107),25,"Aa 123",EPD_DRAW_ALIGN_LEFT,false);
 #endif
-        section(fb,l.font_title,"选择字体");
+        section(fb,l.font_title,VI("Chọn font chữ", "选择字体"));
         const char *selected = app_settings_system_font_path();
         int count = ttf_font_count(), first = s_font_page*l.slots;
 #if KIIKO_BOARD_METALIO47
-        char total[32];snprintf(total,sizeof(total),"共 %d 款",count+1);
+        char total[32];snprintf(total,sizeof(total),VI("Tổng %d font", "共 %d 款"),count+1);
         ui_text_vc(fb,648,l.font_title+ui_text_effective_px(22)/2,18,total,EPD_DRAW_ALIGN_RIGHT,false);
 #endif
         for (int slot=0;slot<l.slots && first+slot<=count;++slot) {
@@ -1223,7 +1233,7 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             EpdRect box=system_font_item_rect(slot);
             settings_card(fb,box,20,active?0xe0:UI_GRAY_WHITE,0x70);
             char label[TTF_FONT_NAME_MAX];
-            snprintf(label,sizeof(label),"%s",item?system_font_label(item->path):"思源黑体（内建）");
+            snprintf(label,sizeof(label),"%s",item?system_font_label(item->path):VI("Be Vietnam Pro (mặc định)", "思源黑体（内建）"));
             settings_fit_text(label,26,box.width-100);
 #if KIIKO_BOARD_METALIO47
             ui_text_box(fb,(EpdRect){60,box.y+8,box.width-100,box.height-16},26,label,EPD_DRAW_ALIGN_LEFT,false);
@@ -1258,8 +1268,8 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         return;
     }
     if (s_page == SETTINGS_SYSTEM_SIZE) {
-        back_header(fb, "系统字号");
-        section(fb, 248, "界面文字大小");
+        back_header(fb, VI("Cỡ chữ hệ thống", "系统字号"));
+        section(fb, 248, VI("Kích thước chữ giao diện", "界面文字大小"));
         for (int i = 0; i < 11; ++i) {
             int value = 100 + i * 10;
             EpdRect box = {36 + (i % 2) * 316, 298 + (i / 2) * 122, 296, 102};
@@ -1273,10 +1283,10 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         return;
     }
     if (s_page == SETTINGS_MAIN_REFRESH) {
-        back_header(fb, "主页刷新模式");
-        section(fb, 248, "首页 · 书架 · 文件管理 · 设置");
-        const char* names[] = {"普通", "快刷", "水波纹"};
-        const char* details[] = {"保留灰阶层次，兼顾画面清晰度", "黑白快刷，亚克力用细棋盘格", "以水波纹切换页面，保留灰阶"};
+        back_header(fb, VI("Chế độ làm mới trang chính", "主页刷新模式"));
+        section(fb, 248, VI("Trang chủ · Tủ sách · Tệp · Cài đặt", "首页 · 书架 · 文件管理 · 设置"));
+        const char* names[] = {VI("Tiêu chuẩn", "普通"), VI("Nhanh", "快刷"), VI("Gợn sóng", "水波纹")};
+        const char* details[] = {VI("Giữ 16 mức xám, hình ảnh và bìa sắc nét", "保留灰阶层次，兼顾画面清晰度"), VI("Phản hồi siêu nhanh đen trắng cho lướt nhanh", "黑白快刷，亚克力用细棋盘格"), VI("Hiệu ứng gợn sóng mượt mà, vẫn giữ mức xám", "以水波纹切换页面，保留灰阶")};
         for (int i = 0; i < 3; ++i) {
             const EpdRect box = {36, 298 + i * 158, 612, 132};
             const bool active = app_settings_main_refresh_mode() == (app_main_refresh_mode_t)i;
@@ -1290,9 +1300,9 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         return;
     }
     if (s_page == SETTINGS_SYSTEM_CONTRAST) {
-        back_header(fb, "系统对比度");
-        section(fb, 248, "调整系统界面的灰阶层次与清晰度");
-        static const char *const names[] = {"柔和", "标准", "清晰", "鲜明", "高对比"};
+        back_header(fb, VI("Độ tương phản", "系统对比度"));
+        section(fb, 248, VI("Chỉnh độ đậm nhạt và sắc nét của giao diện", "调整系统界面的灰阶层次与清晰度"));
+        static const char *const names[] = {VI("Dịu nhẹ", "柔和"), VI("Tiêu chuẩn", "标准"), VI("Rõ nét", "清晰"), VI("Đậm nét", "鲜明"), VI("Tương phản cao", "高对比")};
         for (int i = 0; i < 5; ++i) {
             int value = 100 + i * 10;
             EpdRect box = {36, 298 + i * 116, 612, 90};
@@ -1307,10 +1317,10 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         return;
     }
     if (s_page == SETTINGS_LOCK_STYLE) {
-        back_header(fb, "锁屏样式");
-        section(fb, 248, "选择电源键锁屏后的画面");
-        const char *labels[] = {"壁纸锁屏", "阅读票根", "书架拼贴", "透明 PNG 书封"};
-        const char *details[] = {"使用 TF 卡中的 JPG / PNG 图片", "书封、进度和阅读记录", "真实封面 · 名称与数量 · 系统字体", "当前页面作底 · 白底 PNG 自动去白"};
+        back_header(fb, VI("Kiểu màn hình khóa", "锁屏样式"));
+        section(fb, 248, VI("Chọn hình hiển thị khi bấm nút nguồn khóa máy", "选择电源键锁屏后的画面"));
+        const char *labels[] = {VI("Ảnh nền", "壁纸锁屏"), VI("Thẻ đọc sách", "阅读票根"), VI("Ghép bìa tủ sách", "书架拼贴"), VI("Ảnh PNG trong suốt", "透明 PNG 书封")};
+        const char *details[] = {VI("Dùng ảnh JPG / PNG trên thẻ nhớ TF", "使用 TF 卡中的 JPG / PNG 图片"), VI("Hiển thị bìa sách, tiến độ và thời gian đọc", "书封、进度和阅读记录"), VI("Ghép ảnh bìa thật · Tên máy & số lượng sách", "真实封面 · 名称与数量 · 系统字体"), VI("Giữ trang đang đọc làm nền · tự tách nền trắng PNG", "当前页面作底 · 白底 PNG 自动去白")};
         const uint8_t values[] = {1, 0, 2, 3};
         for (int i = 0; i < 4; ++i) {
             EpdRect box = {36, 300 + i * 154, 612, 132};
@@ -1320,17 +1330,17 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             ui_text(fb, 64, box.y + 79, 20, details[i], EPD_DRAW_ALIGN_LEFT, false);
             if (active) epd_fill_circle(609, box.y + 66, 8, UI_GRAY_BLACK, fb);
         }
-        ui_text(fb,54,966,21,"透明书封放入 pictures · 推荐 684 × 1216",EPD_DRAW_ALIGN_LEFT,false);
+        ui_text(fb,54,966,21,VI("Chép PNG vào /pictures · khuyến nghị 684 × 1216", "透明书封放入 pictures · 推荐 684 × 1216"),EPD_DRAW_ALIGN_LEFT,false);
         if (app_settings_wallpaper_path()[0])
-            row(fb, 1010, "当前壁纸", strrchr(app_settings_wallpaper_path(), '/') + 1);
+            row(fb, 1010, VI("Ảnh đang chọn", "当前壁纸"), strrchr(app_settings_wallpaper_path(), '/') + 1);
         settings_navigation(fb);
         return;
     }
     if (s_page == SETTINGS_WALLPAPER) {
-        back_header(fb,s_bookmark_picker?"选择透明书封":"选择壁纸");
-        section(fb,244,s_bookmark_picker?"pictures · 透明 PNG · 保留整张画布":"TF 卡图片 · JPG / PNG · 不超过 50 MB");
+        back_header(fb,s_bookmark_picker?VI("Chọn ảnh PNG trong suốt", "选择透明书封"):VI("Chọn ảnh nền", "选择壁纸"));
+        section(fb,244,s_bookmark_picker?VI("/pictures · ảnh PNG trong suốt · giữ toàn khung", "pictures · 透明 PNG · 保留整张画布"):VI("Ảnh trên thẻ TF · JPG / PNG · tối đa 50 MB", "TF 卡图片 · JPG / PNG · 不超过 50 MB"));
         if (!s_wallpaper_count)
-            ui_text(fb, 54, 325, 25, "未找到图片，请放入 TF 卡的 pictures 文件夹", EPD_DRAW_ALIGN_LEFT, false);
+            ui_text(fb, 54, 325, 25, VI("Chưa thấy ảnh, hãy chép vào /pictures trên thẻ TF", "未找到图片，请放入 TF 卡的 pictures 文件夹"), EPD_DRAW_ALIGN_LEFT, false);
         for (int i = 0; i < 8; ++i) {
             int index = s_wallpaper_page * 8 + i;
             if (index >= s_wallpaper_count) break;
@@ -1346,7 +1356,7 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         return;
     }
     if (s_page == SETTINGS_WALLPAPER_PREVIEW) {
-        back_header(fb,s_bookmark_picker?"预览透明书封":"预览壁纸");
+        back_header(fb,s_bookmark_picker?VI("Xem trước ảnh PNG", "预览透明书封"):VI("Xem trước ảnh nền", "预览壁纸"));
         EpdRect image = {166, 194, 352, 626};
         ui_fill_round_rect(fb, image, 8, UI_GRAY_WHITE);
         s_wallpaper_preview_ok = s_wallpaper_selected >= 0 && s_wallpaper_selected < s_wallpaper_count &&
@@ -1354,58 +1364,64 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         if(s_bookmark_picker && s_bookmark_preview)book_lock_bookmark_preview_paint(fb,s_bookmark_preview,image);
         ui_draw_round_rect(fb, image, 8, 0x70);
         if (!s_wallpaper_preview_ok)
-            ui_text_vc(fb, 342, 507, 23, s_bookmark_picker?"PNG无法加载，请更换图片":"图片无法预览", EPD_DRAW_ALIGN_CENTER, false);
+            ui_text_vc(fb, 342, 507, 23, s_bookmark_picker?VI("Không tải được PNG, hãy chọn ảnh khác", "PNG无法加载，请更换图片"):VI("Không xem trước được ảnh này", "图片无法预览"), EPD_DRAW_ALIGN_CENTER, false);
         if (s_wallpaper_selected >= 0 && s_wallpaper_selected < s_wallpaper_count) {
             char name[96]; snprintf(name, sizeof(name), "%s", s_wallpapers[s_wallpaper_selected].name);
             fit_value(name, 570);
             ui_text_vc(fb, 342, 859, 24, name, EPD_DRAW_ALIGN_CENTER, false);
             char position[40];
-            snprintf(position, sizeof(position), "%d / %d · 上下滑动切换", s_wallpaper_selected + 1, s_wallpaper_count);
+            snprintf(position, sizeof(position), VI("%d / %d · Vuốt lên/xuống để chuyển", "%d / %d · 上下滑动切换"), s_wallpaper_selected + 1, s_wallpaper_count);
             ui_text_vc(fb, 342, 908, 20, position, EPD_DRAW_ALIGN_CENTER, false);
         }
         if (s_wallpaper_preview_ok) {
             EpdRect button = {94, 962, 496, 70};
             ui_fill_round_rect(fb, button, 22, 0x30);
-            ui_text_vc(fb, 342, 997, 25, s_bookmark_picker?"使用透明书封":"设为锁屏壁纸", EPD_DRAW_ALIGN_CENTER, true);
+            ui_text_vc(fb, 342, 997, 25, s_bookmark_picker?VI("Dùng ảnh PNG này", "使用透明书封"):VI("Đặt làm ảnh nền khóa", "设为锁屏壁纸"), EPD_DRAW_ALIGN_CENTER, true);
         }
         if (s_wallpaper_confirm) {
             EpdRect dialog = {68, 435, 548, 306};
             ui_fill_round_rect(fb, dialog, 26, UI_GRAY_WHITE);
             ui_draw_control_frame(fb, dialog, 26, 0x50);
-            ui_text_vc(fb, 342, 503, 31, s_bookmark_picker?"开启透明书封锁屏？":"设为壁纸锁屏？", EPD_DRAW_ALIGN_CENTER, false);
-            ui_text_vc(fb, 342, 565, 20, s_bookmark_picker?"以锁屏前当前页面为背景":"确认后，短按电源键将显示此图片", EPD_DRAW_ALIGN_CENTER, false);
+            ui_text_vc(fb, 342, 503, 31, s_bookmark_picker?VI("Bật khóa máy PNG trong suốt?", "开启透明书封锁屏？"):VI("Đặt làm ảnh nền khóa máy?", "设为壁纸锁屏？"), EPD_DRAW_ALIGN_CENTER, false);
+            ui_text_vc(fb, 342, 565, 20, s_bookmark_picker?VI("Dùng trang hiện tại làm nền sau ảnh PNG", "以锁屏前当前页面为背景"):VI("Sau khi xác nhận, khóa máy sẽ hiện ảnh này", "确认后，短按电源键将显示此图片"), EPD_DRAW_ALIGN_CENTER, false);
             EpdRect cancel = {94, 643, 232, 68}, confirm = {358, 643, 232, 68};
             ui_fill_round_rect(fb, cancel, 18, 0xe0);
             ui_fill_round_rect(fb, confirm, 18, 0x30);
-            ui_text_vc(fb, 210, 677, 24, "取消", EPD_DRAW_ALIGN_CENTER, false);
-            ui_text_vc(fb, 474, 677, 24, "确认", EPD_DRAW_ALIGN_CENTER, true);
+            ui_text_vc(fb, 210, 677, 24, VI("Huỷ", "取消"), EPD_DRAW_ALIGN_CENTER, false);
+            ui_text_vc(fb, 474, 677, 24, VI("Xác nhận", "确认"), EPD_DRAW_ALIGN_CENTER, true);
         }
         settings_navigation(fb);
         return;
     }
     if (s_page == SETTINGS_TIME) {
-        back_header(fb, "日期与时间");
+        back_header(fb, VI("Ngày & Giờ", "日期与时间"));
         time_t now = time(NULL);
-        char shown[64] = "未设置";
+        char shown[64] = VI("Chưa cài", "未设置");
         if (now >= 1704067200) {
+#if KIIKO_BOARD_METALIO47
+            struct tm tm; time_t local = now + 7 * 3600;
+            if (gmtime_r(&local, &tm)) snprintf(shown, sizeof(shown), "%02d/%02d/%04d  %02d:%02d",
+                tm.tm_mday, tm.tm_mon + 1, tm.tm_year + 1900, tm.tm_hour, tm.tm_min);
+#else
             struct tm tm; time_t local = now + 8 * 3600;
             if (gmtime_r(&local, &tm)) snprintf(shown, sizeof(shown), "%04d-%02d-%02d  %02d:%02d",
                 tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min);
+#endif
         }
-        section(fb, 253, "当前时间 · 北京时间");
+        section(fb, 253, VI("Giờ hiện tại · Việt Nam (UTC+7)", "当前时间 · 北京时间"));
         row(fb, 296, shown, "");
-        row(fb, 407, "通过 WiFi 对时", "立即同步  ›");
-        row(fb, 518, "手动设置", "编辑  ›");
-        ui_text(fb, 54, 656, 21, "对时成功后由内部时钟持续走时；无需保持联网。", EPD_DRAW_ALIGN_LEFT, false);
-        ui_text(fb, 54, 694, 21, "长时间离线可能产生误差，建议定期重新对时。", EPD_DRAW_ALIGN_LEFT, false);
+        row(fb, 407, VI("Đồng bộ giờ qua Wi-Fi", "通过 WiFi 对时"), VI("Đồng bộ  ›", "立即同步  ›"));
+        row(fb, 518, VI("Chỉnh giờ thủ công", "手动设置"), VI("Chỉnh  ›", "编辑  ›"));
+        ui_text(fb, 54, 656, 21, VI("Sau khi đồng bộ, đồng hồ chạy nội bộ không cần Wi-Fi.", "对时成功后由内部时钟持续走时；无需保持联网。"), EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 54, 694, 21, VI("Ngoại tuyến lâu có thể lệch nhẹ, nên đồng bộ định kỳ.", "长时间离线可能产生误差，建议定期重新对时。"), EPD_DRAW_ALIGN_LEFT, false);
         if (s_notice[0]) ui_text(fb, 54, 772, 22, s_notice, EPD_DRAW_ALIGN_LEFT, false);
         settings_navigation(fb);
         return;
     }
     if (s_page == SETTINGS_AUTO_LOCK) {
-        back_header(fb, "自动休眠锁屏");
-        section(fb, 228, "无操作后自动锁屏");
-        const char *labels[] = {"1 分钟", "5 分钟", "10 分钟", "关闭"};
+        back_header(fb, VI("Tự động khóa máy", "自动休眠锁屏"));
+        section(fb, 228, VI("Tự khóa màn hình khi không thao tác", "无操作后自动锁屏"));
+        const char *labels[] = {VI("1 phút", "1 分钟"), VI("5 phút", "5 分钟"), VI("10 phút", "10 分钟"), VI("Tắt", "关闭")};
         const uint8_t values[] = {1, 5, 10, 0};
         for (int i = 0; i < 4; ++i) {
             EpdRect box = {36, 272 + i * 112, 612, 92};
@@ -1414,22 +1430,22 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             ui_text_vc(fb, 64, box.y + box.height / 2, 30, labels[i], EPD_DRAW_ALIGN_LEFT, false);
             if (active) epd_fill_circle(609, box.y + box.height / 2, 8, UI_GRAY_BLACK, fb);
         }
-        ui_text(fb, 48, 760, 23, "操作后重新计时，传输和升级期间暂停", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 48, 760, 23, VI("Tự đặt lại khi chạm; tạm dừng khi truyền sách/OTA", "操作后重新计时，传输和升级期间暂停"), EPD_DRAW_ALIGN_LEFT, false);
 #if KIIKO_BOARD_METALIO47
-        ui_text(fb, 48, 810, 23, "省电选项见“关机睡眠”", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 48, 810, 23, VI("Xem thêm tùy chọn tiết kiệm pin ở “Ngủ & Tắt nguồn”", "省电选项见“关机睡眠”"), EPD_DRAW_ALIGN_LEFT, false);
 #else
-        ui_text(fb, 48, 810, 23, "锁屏先浅睡，10 分钟后进入深睡", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 48, 810, 23, VI("Ngủ nhẹ trước, tự vào ngủ sâu sau 10 phút", "锁屏先浅睡，10 分钟后进入深睡"), EPD_DRAW_ALIGN_LEFT, false);
 #endif
         settings_navigation(fb);
         return;
     }
 #if KIIKO_BOARD_METALIO47
     if (s_page == SETTINGS_POWER_SLEEP) {
-        back_header(fb, "关机睡眠");
-        section(fb, 248, "选择短按与自动锁屏后的省电方式");
-        const char *labels[] = {"浅睡10分钟后关机", "彻底断电"};
-        const char *details[] = {"浅睡可唤醒；关机后重新开机",
-                                 "长按电源键开机"};
+        back_header(fb, VI("Ngủ & Tắt nguồn", "关机睡眠"));
+        section(fb, 248, VI("Chọn chế độ tiết kiệm pin sau khi khóa máy", "选择短按与自动锁屏后的省电方式"));
+        const char *labels[] = {VI("Ngủ nhẹ 10 phút rồi tắt", "浅睡10分钟后关机"), VI("Tắt nguồn hoàn toàn", "彻底断电")};
+        const char *details[] = {VI("Ngủ nhẹ đánh thức nhanh; tắt nguồn tiết kiệm pin tối đa", "浅睡可唤醒；关机后重新开机"),
+                                 VI("Nhấn giữ nút nguồn để mở máy", "长按电源键开机")};
         for (int i = 0; i < 2; ++i) {
             EpdRect box = {36, 300 + i * 154, 612, 132};
             bool active = app_settings_staged_shutdown() == (i == 0);
@@ -1438,20 +1454,20 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             ui_text(fb, 64, box.y + 79, 20, details[i], EPD_DRAW_ALIGN_LEFT, false);
             if (active) epd_fill_circle(609, box.y + 66, 8, UI_GRAY_BLACK, fb);
         }
-        ui_text(fb, 54, 664, 18, "关机前保存进度并同步 RTC", EPD_DRAW_ALIGN_LEFT, false);
-        ui_text(fb, 54, 708, 18, "USB 连接时暂缓休眠", EPD_DRAW_ALIGN_LEFT, false);
-        ui_text(fb, 54, 810, 18, "电源菜单滑动关机始终直接断电", EPD_DRAW_ALIGN_LEFT, false);
-        ui_text(fb, 54, 866, 20, "设置了锁屏密码时仍需验证", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 54, 664, 18, VI("Tự lưu tiến độ đọc và đồng bộ RTC trước khi tắt", "关机前保存进度并同步 RTC"), EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 54, 708, 18, VI("Tạm hoãn ngủ khi đang cắm cáp USB", "USB 连接时暂缓休眠"), EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 54, 810, 18, VI("Trượt tắt nguồn trong menu luôn ngắt điện hoàn toàn", "电源菜单滑动关机始终直接断电"), EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 54, 866, 20, VI("Vẫn yêu cầu mật khẩu nếu đã bật mã PIN", "设置了锁屏密码时仍需验证"), EPD_DRAW_ALIGN_LEFT, false);
         settings_navigation(fb);
         return;
     }
 #else
     if (s_page == SETTINGS_POWER_SLEEP) {
-        back_header(fb, "关机睡眠");
-        section(fb, 236, "选择电源菜单中“关机”的方式");
-        const char *shutdown_labels[] = {"彻底关机", "先浅睡，10 分钟后深睡"};
-        const char *shutdown_details[] = {"完全断电，长按电源键开机",
-                                          "锁屏画面保留；深睡后短按电源键开机"};
+        back_header(fb, VI("Ngủ & Tắt nguồn", "关机睡眠"));
+        section(fb, 236, VI("Chọn hành vi khi tắt máy", "选择电源菜单中“关机”的方式"));
+        const char *shutdown_labels[] = {VI("Tắt nguồn hẳn", "彻底关机"), VI("Ngủ nhẹ, sau 10 phút ngủ sâu", "先浅睡，10 分钟后深睡")};
+        const char *shutdown_details[] = {VI("Ngắt điện hoàn toàn, giữ nút nguồn để mở", "完全断电，长按电源键开机"),
+                                          VI("Giữ ảnh khóa; bấm nút nguồn để khởi động lại", "锁屏画面保留；深睡后短按电源键开机")};
         for (int i = 0; i < 2; ++i) {
             int y = 278 + i * 136;
             bool active = app_settings_staged_shutdown() == (i == 1);
@@ -1460,111 +1476,111 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             ui_text(fb, 64, y + 72, 20, shutdown_details[i], EPD_DRAW_ALIGN_LEFT, false);
             if (active) epd_fill_circle(609, y + 62, 8, UI_GRAY_BLACK, fb);
         }
-        ui_text(fb, 54, 558, 21, "浅睡时按键直接返回，深睡时会重新开机。", EPD_DRAW_ALIGN_LEFT, false);
-        ui_text(fb, 54, 594, 21, "锁屏样式同时适用于壁纸与阅读票根。", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 54, 558, 21, VI("Ngủ nhẹ mở tức thì, ngủ sâu sẽ khởi động lại.", "浅睡时按键直接返回，深睡时会重新开机。"), EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 54, 594, 21, VI("Áp dụng cho cả ảnh nền và thẻ đọc sách.", "锁屏样式同时适用于壁纸与阅读票根。"), EPD_DRAW_ALIGN_LEFT, false);
         settings_navigation(fb);
         return;
     }
 #endif
     if (s_page == SETTINGS_BOOT) {
-        back_header(fb, "电脑刷机");
+        back_header(fb, VI("Nạp USB (PC)", "电脑刷机"));
         settings_card(fb, (EpdRect){36, 254, 612, 298}, 22, UI_GRAY_WHITE, 0x70);
 #if KIIKO_BOARD_METALIO47
-        ui_text(fb, 60, 288, 29, "准备 BOOT 下载口", EPD_DRAW_ALIGN_LEFT, false);
-        ui_text(fb, 60, 350, 22, "用于本机 S31 固件更新或故障恢复", EPD_DRAW_ALIGN_LEFT, false);
-        ui_draw_button(fb, (EpdRect){60, 438, 564, 78}, s_boot_pending ? "正在准备" :
-            app_download_active() ? "重新恢复下载口" : "恢复下载口", false);
+        ui_text(fb, 60, 288, 29, VI("Mở cổng nạp BOOT USB", "准备 BOOT 下载口"), EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 60, 350, 22, VI("Dùng để nạp firmware Mstupid S31 qua Web Flasher", "用于本机 S31 固件更新或故障恢复"), EPD_DRAW_ALIGN_LEFT, false);
+        ui_draw_button(fb, (EpdRect){60, 438, 564, 78}, s_boot_pending ? VI("Đang chuẩn bị", "正在准备") :
+            app_download_active() ? VI("Mở lại cổng nạp", "重新恢复下载口") : VI("Mở cổng nạp", "恢复下载口"), false);
         ui_text(fb, 48, 620, 22, s_boot_notice[0] ? s_boot_notice :
-            app_download_active() ? (s_boot_connected ? "USB 已连接，请在电脑点击“检查连接”" :
-                "等待 USB 连接，可点击上方按钮重新检测") :
-            "连接 USB 后准备下载口，再到电脑检查连接", EPD_DRAW_ALIGN_LEFT, false);
-        ui_text(fb, 48, 670, 20, "电脑将触发下载模式；等待时可返回退出。", EPD_DRAW_ALIGN_LEFT, false);
-        ui_text(fb, 48, 714, 20, "电脑确认 S31 身份后，才表示进入 ROM。", EPD_DRAW_ALIGN_LEFT, false);
+            app_download_active() ? (s_boot_connected ? VI("Đã nhận USB, hãy bấm “Kết nối” trên Web Flasher", "USB 已连接，请在电脑点击“检查连接”") :
+                VI("Đang chờ cáp USB, bấm nút trên để quét lại", "等待 USB 连接，可点击上方按钮重新检测")) :
+            VI("Cắm cáp USB, mở cổng nạp rồi kết nối trên máy tính", "连接 USB 后准备下载口，再到电脑检查连接"), EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 48, 670, 20, VI("Máy tính sẽ tự đưa máy vào chế độ nạp ROM.", "电脑将触发下载模式；等待时可返回退出。"), EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 48, 714, 20, VI("Web Flasher nhận đúng ESP32-S31 là sẵn sàng nạp.", "电脑确认 S31 身份后，才表示进入 ROM。"), EPD_DRAW_ALIGN_LEFT, false);
 #else
-        ui_text(fb, 60, 288, 29, "进入 BOOT 模式", EPD_DRAW_ALIGN_LEFT, false);
-        ui_text(fb, 60, 350, 22, "用于官网完整刷机或故障恢复", EPD_DRAW_ALIGN_LEFT, false);
-        ui_draw_button(fb, (EpdRect){60, 438, 564, 78}, s_boot_pending ? "正在进入" : "进入 BOOT 模式", false);
-        ui_text(fb, 48, 620, 22, "请用 USB 连接电脑，再打开官网刷机页", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 60, 288, 29, VI("Vào chế độ BOOT", "进入 BOOT 模式"), EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 60, 350, 22, VI("Dùng để nạp bản đầy đủ hoặc cứu máy", "用于官网完整刷机或故障恢复"), EPD_DRAW_ALIGN_LEFT, false);
+        ui_draw_button(fb, (EpdRect){60, 438, 564, 78}, s_boot_pending ? VI("Đang vào", "正在进入") : VI("Vào chế độ BOOT", "进入 BOOT 模式"), false);
+        ui_text(fb, 48, 620, 22, VI("Cắm USB vào máy tính rồi mở Web Flasher Mstupid", "请用 USB 连接电脑，再打开官网刷机页"), EPD_DRAW_ALIGN_LEFT, false);
 #endif
         settings_navigation(fb); return;
     }
     if (s_page == SETTINGS_UPGRADE) {
-        back_header(fb, "系统升级");
+        back_header(fb, VI("Cập nhật hệ thống", "系统升级"));
         settings_card(fb, (EpdRect){36, 202, 612, 120}, 22, UI_GRAY_WHITE, 0x70);
-        ui_text(fb, 60, 224, 22, "当前版本", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 60, 224, 22, VI("Phiên bản hiện tại", "当前版本"), EPD_DRAW_ALIGN_LEFT, false);
         ui_text(fb, 60, 264, 29, esp_app_get_description()->version, EPD_DRAW_ALIGN_LEFT, false);
         if (s_upgrade_confirm) {
             settings_card(fb, (EpdRect){36, 356, 612, s_upgrade_online ? 574 : 344}, 22, UI_GRAY_WHITE, 0x70);
-            ui_text_fixed(fb, 60, 383, 31, s_upgrade_online ? "发现新版本" : "确认 TF 卡升级", EPD_DRAW_ALIGN_LEFT, false);
+            ui_text_fixed(fb, 60, 383, 31, s_upgrade_online ? VI("Có phiên bản mới", "发现新版本") : VI("Xác nhận cập nhật thẻ TF", "确认 TF 卡升级"), EPD_DRAW_ALIGN_LEFT, false);
             ui_text_fixed(fb, 60, 447, 28, s_upgrade_online ? s_update.release.version : s_local_update.candidate_version,
                     EPD_DRAW_ALIGN_LEFT, false);
             if (s_upgrade_online) {
-                ui_text_fixed(fb, 60, 494, 26, "本次更新", EPD_DRAW_ALIGN_LEFT, false);
+                ui_text_fixed(fb, 60, 494, 26, VI("Nội dung cập nhật", "本次更新"), EPD_DRAW_ALIGN_LEFT, false);
                 draw_upgrade_notes(fb);
             }
-            ui_text_fixed(fb, 60, s_upgrade_online ? 770 : 513, 24, "升级期间请保持供电", EPD_DRAW_ALIGN_LEFT, false);
-            ui_text_fixed(fb, 60, s_upgrade_online ? 806 : 560, 23, "设置、阅读记录与 TF 卡文件保留", EPD_DRAW_ALIGN_LEFT, false);
-            ui_draw_button(fb, upgrade_confirm_button(s_upgrade_online, false), s_upgrade_online ? "稍后" : "取消", false);
-            ui_draw_button(fb, upgrade_confirm_button(s_upgrade_online, true), s_upgrade_online ? "开始更新" : "确认升级", true);
+            ui_text_fixed(fb, 60, s_upgrade_online ? 770 : 513, 24, VI("Giữ pin ổn định trong suốt quá trình cập nhật", "升级期间请保持供电"), EPD_DRAW_ALIGN_LEFT, false);
+            ui_text_fixed(fb, 60, s_upgrade_online ? 806 : 560, 23, VI("Giữ nguyên cài đặt, tiến độ đọc và tệp trên thẻ TF", "设置、阅读记录与 TF 卡文件保留"), EPD_DRAW_ALIGN_LEFT, false);
+            ui_draw_button(fb, upgrade_confirm_button(s_upgrade_online, false), s_upgrade_online ? VI("Để sau", "稍后") : VI("Huỷ", "取消"), false);
+            ui_draw_button(fb, upgrade_confirm_button(s_upgrade_online, true), s_upgrade_online ? VI("Bắt đầu cập nhật", "开始更新") : VI("Xác nhận cài đặt", "确认升级"), true);
         } else {
             settings_card(fb, (EpdRect){36, 356, 612, 278}, 22, UI_GRAY_WHITE, 0x70);
-            ui_text(fb, 60, 383, 29, "联网 OTA", EPD_DRAW_ALIGN_LEFT, false);
+            ui_text(fb, 60, 383, 29, VI("Cập nhật qua Wi-Fi (OTA)", "联网 OTA"), EPD_DRAW_ALIGN_LEFT, false);
             char detail[96];
 #if KIIKO_BOARD_METALIO47
-            snprintf(detail, sizeof(detail), "%s", s_update.message[0] ? s_update.message : "连接 WiFi，优先检查 GitHub 新版本");
+            snprintf(detail, sizeof(detail), "%s", s_update.message[0] ? s_update.message : VI("Kiểm tra bản Mstupid mới qua GitHub Pages", "连接 WiFi，优先检查 GitHub 新版本"));
 #else
-            snprintf(detail, sizeof(detail), "%s", s_update.message[0] ? s_update.message : "连接 WiFi，检查官网发布的新版本");
+            snprintf(detail, sizeof(detail), "%s", s_update.message[0] ? s_update.message : VI("Kiểm tra bản cập nhật mới qua Wi-Fi", "连接 WiFi，检查官网发布的新版本"));
 #endif
             fit_value(detail, 540);
             ui_text(fb, 60, 436, 21, detail, EPD_DRAW_ALIGN_LEFT, false);
             if (s_update.state == PICO_UPDATE_AVAILABLE)
                 ui_text(fb, 60, 477, 24, s_update.release.version, EPD_DRAW_ALIGN_LEFT, false);
             if (s_update.state == PICO_UPDATE_DOWNLOADING) draw_upgrade_progress(fb);
-            ui_draw_button(fb, (EpdRect){60, 550, 564, 62}, s_update.busy ? "取消联网更新" :
-                s_update.state == PICO_UPDATE_AVAILABLE ? "开始更新" : "检查更新", s_update.state == PICO_UPDATE_AVAILABLE);
+            ui_draw_button(fb, (EpdRect){60, 550, 564, 62}, s_update.busy ? VI("Huỷ cập nhật OTA", "取消联网更新") :
+                s_update.state == PICO_UPDATE_AVAILABLE ? VI("Bắt đầu cập nhật", "开始更新") : VI("Kiểm tra cập nhật", "检查更新"), s_update.state == PICO_UPDATE_AVAILABLE);
             settings_card(fb, (EpdRect){36, 662, 612, 262}, 22, UI_GRAY_WHITE, 0x70);
-            ui_text(fb, 60, 689, 29, "TF 卡升级", EPD_DRAW_ALIGN_LEFT, false);
-            ui_text(fb, 60, 739, 23, "升级包放在 TF 卡根目录", EPD_DRAW_ALIGN_LEFT, false);
+            ui_text(fb, 60, 689, 29, VI("Cập nhật từ thẻ nhớ TF", "TF 卡升级"), EPD_DRAW_ALIGN_LEFT, false);
+            ui_text(fb, 60, 739, 23, VI("Chép tệp cập nhật vào thư mục gốc thẻ TF", "升级包放在 TF 卡根目录"), EPD_DRAW_ALIGN_LEFT, false);
 #if KIIKO_BOARD_METALIO47
-            ui_text(fb, 60, 786, 21, s_local_update.ready ? s_local_update.candidate_version : "放入 Mstupid-S31-update.bin", EPD_DRAW_ALIGN_LEFT, false);
+            ui_text(fb, 60, 786, 21, s_local_update.ready ? s_local_update.candidate_version : VI("Chép tệp Mstupid-S31-update.bin vào thẻ TF", "放入 Mstupid-S31-update.bin"), EPD_DRAW_ALIGN_LEFT, false);
 #else
-            ui_text(fb, 60, 786, 21, s_local_update.ready ? s_local_update.candidate_version : "把官网升级包放入 TF 卡根目录", EPD_DRAW_ALIGN_LEFT, false);
+            ui_text(fb, 60, 786, 21, s_local_update.ready ? s_local_update.candidate_version : VI("Chép tệp .bin vào thư mục gốc thẻ TF", "把官网升级包放入 TF 卡根目录"), EPD_DRAW_ALIGN_LEFT, false);
 #endif
-            ui_draw_button(fb, (EpdRect){60, 840, 564, 62}, s_local_pending ? "正在安装，请勿断电" :
-                s_local_update.ready ? "安装 TF 卡升级包" : "重新检查 TF 卡", s_local_update.ready);
+            ui_draw_button(fb, (EpdRect){60, 840, 564, 62}, s_local_pending ? VI("Đang cài đặt, tuyệt đối không tắt nguồn", "正在安装，请勿断电") :
+                s_local_update.ready ? VI("Cài đặt từ thẻ TF", "安装 TF 卡升级包") : VI("Quét lại thẻ TF", "重新检查 TF 卡"), s_local_update.ready);
         }
         if (s_upgrade_notice[0]) ui_text(fb, 48, 957, 21, s_upgrade_notice, EPD_DRAW_ALIGN_LEFT, false);
-        ui_text(fb, 48, 1010, 20, "首次安装或修复，请通过官网完整刷机", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 48, 1010, 20, VI("Cài lần đầu hoặc cứu máy: dùng Web Flasher USB", "首次安装或修复，请通过官网完整刷机"), EPD_DRAW_ALIGN_LEFT, false);
         settings_navigation(fb);
         return;
     }
     if (s_page == SETTINGS_CONFIG) {
-        back_header(fb, "保存与恢复配置");
-        section(fb, 248, "换机或刷机后，快速恢复个性化设置");
+        back_header(fb, VI("Sao lưu & Khôi phục", "保存与恢复配置"));
+        section(fb, 248, VI("Khôi phục nhanh cài đặt sau khi nạp lại máy", "换机或刷机后，快速恢复个性化设置"));
         settings_card(fb, (EpdRect){36, 299, 612, 197}, 22, UI_GRAY_WHITE, 0x70);
-        ui_text(fb, 60, 326, 26, "TF 卡根目录", EPD_DRAW_ALIGN_LEFT, false);
-        ui_text(fb, 60, 377, 23, "配置备份文件", EPD_DRAW_ALIGN_LEFT, false);
-        ui_text(fb, 60, 435, 19, "文字排版、设备资料、阅读记录与书签", EPD_DRAW_ALIGN_LEFT, false);
-        ui_draw_button(fb, (EpdRect){36, 561, 612, 83}, "保存当前配置到 TF 卡", false);
+        ui_text(fb, 60, 326, 26, VI("Thư mục gốc thẻ TF", "TF 卡根目录"), EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 60, 377, 23, VI("Tệp sao lưu cấu hình", "配置备份文件"), EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 60, 435, 19, VI("Bố cục chữ, hồ sơ máy, tiến độ đọc và dấu trang", "文字排版、设备资料、阅读记录与书签"), EPD_DRAW_ALIGN_LEFT, false);
+        ui_draw_button(fb, (EpdRect){36, 561, 612, 83}, VI("Sao lưu cấu hình ra thẻ TF", "保存当前配置到 TF 卡"), false);
         ui_draw_button(fb, (EpdRect){36, 681, 612, 83},
-                       s_config_confirm ? "再次点按，确认恢复配置" : "从 TF 卡恢复配置", false);
+                       s_config_confirm ? VI("Chạm lần nữa để xác nhận khôi phục", "再次点按，确认恢复配置") : VI("Khôi phục cấu hình từ thẻ TF", "从 TF 卡恢复配置"), false);
         if (s_notice[0]) ui_text(fb, 48, 819, 21, s_notice, EPD_DRAW_ALIGN_LEFT, false);
-        ui_text(fb, 48, 899, 19, "包含阅读记录、设备资料和已存 WiFi。", EPD_DRAW_ALIGN_LEFT, false);
-        ui_text(fb, 48, 939, 19, "书籍、字体和图片仍需留在 TF 卡。", EPD_DRAW_ALIGN_LEFT, false);
-        ui_text(fb, 48, 979, 19, "备份含 WiFi 密码，请妥善保管 TF 卡。", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 48, 899, 19, VI("Bao gồm tiến độ đọc, hồ sơ và Wi-Fi đã lưu.", "包含阅读记录、设备资料和已存 WiFi。"), EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 48, 939, 19, VI("Sách, font và ảnh nền vẫn giữ trên thẻ nhớ TF.", "书籍、字体和图片仍需留在 TF 卡。"), EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 48, 979, 19, VI("Bản sao lưu chứa mật khẩu Wi-Fi, hãy giữ kỹ thẻ TF.", "备份含 WiFi 密码，请妥善保管 TF 卡。"), EPD_DRAW_ALIGN_LEFT, false);
         settings_navigation(fb);
         return;
     }
     if (s_page == SETTINGS_BLE_SCAN) {
         ui_nav_back(fb, 36, 79);
-        ui_text_vc(fb, 342, 107, 34, "扫描设备", EPD_DRAW_ALIGN_CENTER, false);
+        ui_text_vc(fb, 342, 107, 34, VI("Quét thiết bị", "扫描设备"), EPD_DRAW_ALIGN_CENTER, false);
         const ble_scan_layout_t l = ble_scan_layout();
         const int scroll = s_ble_scroll;
         // 持续扫描中：告诉用户正在找，以及找到几台。
         // Continuous scan: say that it is running and how many turned up.
         char head[64];
-        if (ble_pt_scanning()) snprintf(head, sizeof(head), "正在搜索…已找到 %u 台", (unsigned)ble_scan_visible_count());
-        else snprintf(head, sizeof(head), "扫描已停止");
+        if (ble_pt_scanning()) snprintf(head, sizeof(head), VI("Đang quét… tìm thấy %u thiết bị", "正在搜索…已找到 %u 台"), (unsigned)ble_scan_visible_count());
+        else snprintf(head, sizeof(head), VI("Đã dừng quét", "扫描已停止"));
         ui_text(fb, 44, l.status_top - scroll, 23, head, EPD_DRAW_ALIGN_LEFT, false);
         for (int i = 0; i < l.device_rows; ++i) {
             const ble_pt_device_t *dev = ble_scan_visible_at(i);
@@ -1574,7 +1590,7 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             fit_value(label, 360);
             char value[44];
             snprintf(value, sizeof(value), "%d dBm%s%s", dev->rssi, dev->hid ? " · HID" : "",
-                     dev->bonded ? " · 已配对" : "");
+                     dev->bonded ? VI(" · Đã ghép đôi", " · 已配对") : "");
             int top = l.devices_top - scroll + i * BLE_ROW_H;
             if (top + BLE_ROW_H >= 190 && top < settings_viewport_end()) {
                 settings_card(fb, (EpdRect){36, top, 612, BLE_ROW_H - 8}, 18, UI_GRAY_WHITE, 0x70);
@@ -1584,17 +1600,17 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             }
         }
         if (!l.device_rows)
-            ui_text(fb, 44, l.devices_top - scroll + 18, 23, "附近还没有发现设备",
+            ui_text(fb, 44, l.devices_top - scroll + 18, 23, VI("Chưa tìm thấy thiết bị Bluetooth nào gần đây", "附近还没有发现设备"),
                     EPD_DRAW_ALIGN_LEFT, false);
         ui_fill_rect_fast((EpdRect){0, 0, UI_LOCK_WIDTH, 190}, UI_GRAY_WHITE, fb);
         ui_nav_status(fb);
-        back_header(fb, "扫描设备");
+        back_header(fb, VI("Quét thiết bị", "扫描设备"));
         settings_navigation(fb);
         return;
     }
     if (s_page == SETTINGS_BLUETOOTH) {
         ui_nav_back(fb, 36, 79);
-        ui_text_vc(fb, 342, 107, 34, "蓝牙翻页器", EPD_DRAW_ALIGN_CENTER, false);
+        ui_text_vc(fb, 342, 107, 34, VI("Nút bấm Bluetooth", "蓝牙翻页器"), EPD_DRAW_ALIGN_CENTER, false);
         const ble_layout_t l = ble_layout();
 
         // 学习按键时把提示顶到最上面，用户不用滚回去看。
@@ -1603,38 +1619,38 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             settings_card(fb, (EpdRect){36, 202 - s_ble_scroll, 612, 126}, 22, 0xd0, 0x58);
             ui_text_vc(fb, 342, 265 - s_ble_scroll, 24,
                        !s_ble_learning ? s_ble_feedback :
-                       s_ble_learning == 1 ? "请按翻页器上「上一页」要用的键"
-                                           : "请按翻页器上「下一页」要用的键",
+                       s_ble_learning == 1 ? VI("Hãy bấm nút muốn gán làm “Trang trước”", "请按翻页器上「上一页」要用的键")
+                                           : VI("Hãy bấm nút muốn gán làm “Trang sau”", "请按翻页器上「下一页」要用的键"),
                        EPD_DRAW_ALIGN_CENTER, false);
             if (!s_ble_learning)
-                ui_text_vc(fb, 342, 305 - s_ble_scroll, 19, "轻点此处返回蓝牙开关", EPD_DRAW_ALIGN_CENTER, false);
+                ui_text_vc(fb, 342, 305 - s_ble_scroll, 19, VI("Chạm vào đây để quay lại công tắc Bluetooth", "轻点此处返回蓝牙开关"), EPD_DRAW_ALIGN_CENTER, false);
         } else {
-            setting_toggle(fb, l.toggle_top, "启用蓝牙", "开启后可配对蓝牙翻页器；关闭会释放蓝牙内存",
+            setting_toggle(fb, l.toggle_top, VI("Bật Bluetooth", "启用蓝牙"), VI("Bật để ghép nút lật trang BLE; tắt để giải phóng RAM", "开启后可配对蓝牙翻页器；关闭会释放蓝牙内存"),
                            app_settings_ble_turner());
         }
 
-        section(fb, l.status_top - 38, "状态");
+        section(fb, l.status_top - 38, VI("Trạng thái", "状态"));
         char ble_status[80];
-        if (!app_settings_ble_turner()) snprintf(ble_status, sizeof(ble_status), "已关闭");
+        if (!app_settings_ble_turner()) snprintf(ble_status, sizeof(ble_status), VI("Đang tắt", "已关闭"));
         else if (!ble_pt_running()) {
 #if KIIKO_BOARD_METALIO47
-            snprintf(ble_status, sizeof(ble_status), "启动中…");
+            snprintf(ble_status, sizeof(ble_status), VI("Đang khởi động…", "启动中…"));
 #else
             read_pico_transfer_status_t network;
             read_pico_transfer_get_status(&network);
-            snprintf(ble_status, sizeof(ble_status), network.state != READ_PICO_TRANSFER_STOPPED ? "WiFi 使用中，蓝牙暂停" : "启动中…");
+            snprintf(ble_status, sizeof(ble_status), network.state != READ_PICO_TRANSFER_STOPPED ? VI("Đang dùng Wi-Fi, Bluetooth tạm dừng", "WiFi 使用中，蓝牙暂停") : VI("Đang khởi động…", "启动中…"));
 #endif
         }
-        else if (ble_pt_connected()) snprintf(ble_status, sizeof(ble_status), "已连接 %s", ble_pt_connected_name());
-        else if (ble_pt_connecting()) snprintf(ble_status, sizeof(ble_status), "连接中…");
-        else snprintf(ble_status, sizeof(ble_status), "未连接");
-        ble_row(fb, l.status_top, "当前", ble_status);
+        else if (ble_pt_connected()) snprintf(ble_status, sizeof(ble_status), VI("Đã kết nối %s", "已连接 %s"), ble_pt_connected_name());
+        else if (ble_pt_connecting()) snprintf(ble_status, sizeof(ble_status), VI("Đang kết nối…", "连接中…"));
+        else snprintf(ble_status, sizeof(ble_status), VI("Chưa kết nối", "未连接"));
+        ble_row(fb, l.status_top, VI("Hiện tại", "当前"), ble_status);
         if (l.notice_top >= 0) ui_text(fb, 44, l.notice_top, 21, s_ble_notice, EPD_DRAW_ALIGN_LEFT, false);
 
         // 已配对：点行连接，右侧按钮删除。/ Bonded peers: the row connects, the button forgets.
-        section(fb, l.bonds_title_top, "已配对");
+        section(fb, l.bonds_title_top, VI("Đã ghép đôi", "已配对"));
         if (!l.bond_rows)
-            ble_row(fb, l.bonds_title_top + 38, "暂无已配对设备", "");
+            ble_row(fb, l.bonds_title_top + 38, VI("Chưa có thiết bị nào được ghép đôi", "暂无已配对设备"), "");
         for (int i = 0; i < l.bond_rows && i < BLE_PT_MAX_BONDS; ++i) {
             const ble_pt_bond_t *bond = ble_pt_bond((uint8_t)i);
             if (!bond) continue;
@@ -1642,15 +1658,15 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             snprintf(label, sizeof(label), "%s", bond->name[0] ? bond->name : bond->addr);
             fit_value(label, 300);
             const bool live = ble_pt_connected() && !strcmp(ble_pt_connected_name(), bond->name);
-            ble_row(fb, l.bond_top[i], label, live ? "已连接" : "连接  ›");
-            ui_draw_button(fb, ble_button_rect(l.bond_top[i]), "删除", false);
+            ble_row(fb, l.bond_top[i], label, live ? VI("Đã kết nối", "已连接") : VI("Kết nối  ›", "连接  ›"));
+            ui_draw_button(fb, ble_button_rect(l.bond_top[i]), VI("Xoá", "删除"), false);
         }
 
-        ble_row(fb, l.scan_entry_top, "添加翻页器", "扫描设备");
+        ble_row(fb, l.scan_entry_top, VI("Thêm nút bấm mới", "添加翻页器"), VI("Quét thiết bị", "扫描设备"));
         ui_draw_icon(fb,(624)-8,l.scan_entry_top + 38,26,UI_ICON_CHEVRON_RIGHT,UI_GRAY_BLACK);
 
-        section(fb, l.learn_title_top, "按键映射");
-        static const char *const learn_names[] = {"上一页", "下一页"};
+        section(fb, l.learn_title_top, VI("Gán nút lật trang", "按键映射"));
+        static const char *const learn_names[] = {VI("Trang trước", "上一页"), VI("Trang sau", "下一页")};
         static const ble_pt_action_t learn_actions[] = {BLE_PT_ACTION_PREV, BLE_PT_ACTION_NEXT};
         for (int i = 0; i < 2; ++i) {
             // 学到的键直接显示出来；没学过就走内置映射。
@@ -1658,15 +1674,15 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             char bound_label[40];
             ble_pt_frame_t bound;
             if (ble_pt_binding(learn_actions[i], &bound)) format_bound_key(&bound, bound_label, sizeof(bound_label));
-            else snprintf(bound_label, sizeof(bound_label), "内置按键");
+            else snprintf(bound_label, sizeof(bound_label), VI("Nút mặc định", "内置按键"));
             ble_row(fb, l.learn_top[i], learn_names[i], bound_label);
-            ui_draw_button(fb, ble_button_rect(l.learn_top[i]), "学习", false);
+            ui_draw_button(fb, ble_button_rect(l.learn_top[i]), VI("Gán nút", "学习"), false);
         }
-        ui_text(fb, 48, l.footer_top, 20, "上下、左右及 PageUp / PageDown 均可翻页", EPD_DRAW_ALIGN_LEFT, false);
-        ui_text(fb, 48, l.footer_top + 34, 20, "仅支持 BLE 翻页器，按键只在阅读时生效", EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 48, l.footer_top, 20, VI("Hỗ trợ phím mũi tên và PageUp / PageDown", "上下、左右及 PageUp / PageDown 均可翻页"), EPD_DRAW_ALIGN_LEFT, false);
+        ui_text(fb, 48, l.footer_top + 34, 20, VI("Chỉ hỗ trợ điều khiển BLE, tác dụng khi đọc sách", "仅支持 BLE 翻页器，按键只在阅读时生效"), EPD_DRAW_ALIGN_LEFT, false);
         ui_fill_rect_fast((EpdRect){0, 0, UI_LOCK_WIDTH, 190}, UI_GRAY_WHITE, fb);
         ui_nav_status(fb);
-        back_header(fb, "蓝牙翻页器");
+        back_header(fb, VI("Nút bấm Bluetooth", "蓝牙翻页器"));
         settings_navigation(fb);
         return;
     }
@@ -1681,76 +1697,80 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
 #endif
         if (!avatar_ok) {
             ui_fill_round_rect(fb,(EpdRect){57,avatar_y,82,82},20,0x30);
-            ui_text_fixed_vc(fb,98,avatar_y+41,49,"K",EPD_DRAW_ALIGN_CENTER,true);
+            ui_text_fixed_vc(fb,98,avatar_y+41,49,VI("M","K"),EPD_DRAW_ALIGN_CENTER,true);
         }
         char name[64];snprintf(name,sizeof(name),"%s",app_settings_device_name());
-        int width=588-ui_text_fixed_width_px(ui_text_effective_px(20),"编辑")-188;
+        int width=588-ui_text_fixed_width_px(ui_text_effective_px(20),VI("Sửa", "编辑"))-188;
         while (name[0] && ui_text_fixed_width_px(ui_text_effective_px(32),name)>width) {
             size_t n=strlen(name)-1;while(n&&((unsigned char)name[n]&0xc0)==0x80)--n;name[n]=0;
         }
         ui_text_vc(fb,164,profile_y+53,32,name,EPD_DRAW_ALIGN_LEFT,false);
-        ui_text_vc(fb,588,profile_y+53,20,"编辑",EPD_DRAW_ALIGN_RIGHT,false);
+        ui_text_vc(fb,588,profile_y+53,20,VI("Sửa", "编辑"),EPD_DRAW_ALIGN_RIGHT,false);
         ui_draw_icon(fb,625,profile_y+profile_h/2,26,UI_ICON_CHEVRON_RIGHT,UI_GRAY_BLACK);
     }
-    char wifi[56];snprintf(wifi,sizeof(wifi),"%s",s_main_wifi_saved?s_main_wifi:"未配置");
-    const char *connection_labels[]={"WiFi","蓝牙翻页器","日期与时间"};
-    const char *connection_values[]={wifi,app_settings_ble_turner()?"已开启":"已关闭","设置"};
+    char wifi[56];snprintf(wifi,sizeof(wifi),"%s",s_main_wifi_saved?s_main_wifi:VI("Chưa nối", "未配置"));
+    const char *connection_labels[]={"WiFi",VI("Nút bấm Bluetooth", "蓝牙翻页器"),VI("Ngày & Giờ", "日期与时间")};
+    const char *connection_values[]={wifi,app_settings_ble_turner()?VI("Đang bật", "已开启"):VI("Đang tắt", "已关闭"),VI("Cài đặt", "设置")};
     const int connection_icons[]={0,1,6};
-    setting_group(fb,SETTINGS_WIRELESS_Y-49,"连接与时间",SETTINGS_WIRELESS_Y,
+    setting_group(fb,SETTINGS_WIRELESS_Y-49,VI("Kết nối & Thời gian", "连接与时间"),SETTINGS_WIRELESS_Y,
                   connection_icons,connection_labels,connection_values,SETTINGS_WIRELESS_ROWS);
     char font_name[96],contrast[24],idle[24],signature[96];
     snprintf(font_name,sizeof(font_name),"%s · %u%%",system_font_label(app_settings_system_font_path()),app_settings_system_font_size());
     snprintf(contrast,sizeof(contrast),"%u%%",app_settings_system_contrast());
     unsigned minutes=app_settings_auto_lock_minutes();
-    if(minutes)snprintf(idle,sizeof(idle),"%u 分钟",minutes);else strcpy(idle,"关闭");
+    if(minutes)snprintf(idle,sizeof(idle),VI("%u phút", "%u 分钟"),minutes);else strcpy(idle,VI("Tắt", "关闭"));
 #if KIIKO_BOARD_METALIO47
-    const char *display_labels[]={"系统字体","系统对比度","主页刷新模式","首页强刷","自动休眠锁屏","双击解锁","关机睡眠","前光与振动"};
+    const char *display_labels[]={VI("Font hệ thống", "系统字体"),VI("Độ tương phản", "系统对比度"),VI("Chế độ làm mới trang chính", "主页刷新模式"),VI("Làm mới mạnh trang chủ", "首页强刷"),VI("Tự động khóa máy", "自动休眠锁屏"),VI("Nhấn đúp mở khóa", "双击解锁"),VI("Ngủ & Tắt nguồn", "关机睡眠"),VI("Đèn nền & Rung", "前光与振动")};
 #else
-    const char *display_labels[]={"系统字体","系统对比度","主页刷新模式","首页强刷","自动休眠锁屏","双击解锁","关机睡眠"};
+    const char *display_labels[]={VI("Font hệ thống", "系统字体"),VI("Độ tương phản", "系统对比度"),VI("Chế độ làm mới trang chính", "主页刷新模式"),VI("Làm mới mạnh trang chủ", "首页强刷"),VI("Tự động khóa máy", "自动休眠锁屏"),VI("Nhấn đúp mở khóa", "双击解锁"),VI("Ngủ & Tắt nguồn", "关机睡眠")};
 #endif
     const char *display_values[]={font_name,contrast,
-        app_settings_main_refresh_mode()==APP_MAIN_REFRESH_FAST?"快刷":app_settings_main_refresh_mode()==APP_MAIN_REFRESH_WATER?"水波纹":"普通",
+        app_settings_main_refresh_mode()==APP_MAIN_REFRESH_FAST?VI("Nhanh", "快刷"):app_settings_main_refresh_mode()==APP_MAIN_REFRESH_WATER?VI("Gợn sóng", "水波纹"):VI("Tiêu chuẩn", "普通"),
 #if KIIKO_BOARD_METALIO47
-        app_settings_home_full_refresh()?"开启":"关闭",idle,"",app_settings_staged_shutdown()?"浅睡后关机":"彻底断电","亮度与色温"};
+        app_settings_home_full_refresh()?VI("Bật", "开启"):VI("Tắt", "关闭"),idle,"",app_settings_staged_shutdown()?VI("Ngủ rồi tắt", "浅睡后关机"):VI("Tắt nguồn hoàn toàn", "彻底断电"),VI("Đèn & Rung", "亮度与色温")};
     const int display_icons[]={2,7,15,11,14,SETTINGS_UNLOCK_ICON,9,7};
 #else
-        app_settings_home_full_refresh()?"开启":"关闭",idle,"",app_settings_staged_shutdown()?"先浅后深":"彻底断电"};
+        app_settings_home_full_refresh()?VI("Bật", "开启"):VI("Tắt", "关闭"),idle,"",app_settings_staged_shutdown()?VI("Ngủ 2 bước", "先浅后深"):VI("Tắt nguồn hoàn toàn", "彻底断电")};
     const int display_icons[]={2,7,15,11,14,SETTINGS_UNLOCK_ICON,9};
 #endif
-    setting_group(fb,SETTINGS_DISPLAY_Y-49,"显示",SETTINGS_DISPLAY_Y,
+    setting_group(fb,SETTINGS_DISPLAY_Y-49,VI("Hiển thị & Nguồn", "显示"),SETTINGS_DISPLAY_Y,
                   display_icons,display_labels,display_values,SETTINGS_DISPLAY_ROWS);
-    snprintf(signature,sizeof(signature),"%s",app_settings_status_signature()[0]?app_settings_status_signature():"未设置");
-    const char *personal_labels[]={"书架样式","锁屏样式","锁屏密码","状态栏签名"};
-    const char *personal_values[]={app_settings_shelf_style()==5?"列表书架":app_settings_shelf_style()==6?"液态玻璃书架":app_settings_shelf_style()==1?"深色书轨":"亚克力书架",
-        app_settings_lock_style()==3?"透明书封":app_settings_lock_style()==2?"书架拼贴":app_settings_lock_style()==1?"壁纸":"阅读票根",
-        lock_pin_enabled()?"已开启":"已关闭",signature};
+    snprintf(signature,sizeof(signature),"%s",app_settings_status_signature()[0]?app_settings_status_signature():VI("Chưa cài", "未设置"));
+    const char *personal_labels[]={VI("Kiểu tủ sách", "书架样式"),VI("Kiểu màn hình khóa", "锁屏样式"),VI("Mật khẩu khóa máy", "锁屏密码"),VI("Chữ ký thanh trạng thái", "状态栏签名")};
+    const char *personal_values[]={app_settings_shelf_style()==5?VI("Danh sách", "列表书架"):app_settings_shelf_style()==6?VI("Kệ kính mờ", "液态玻璃书架"):app_settings_shelf_style()==1?VI("Kệ gỗ tối", "深色书轨"):VI("Kệ Acrylic", "亚克力书架"),
+        app_settings_lock_style()==3?VI("PNG trong suốt", "透明书封"):app_settings_lock_style()==2?VI("Ghép bìa tủ sách", "书架拼贴"):app_settings_lock_style()==1?VI("Ảnh nền", "壁纸"):VI("Thẻ đọc sách", "阅读票根"),
+        lock_pin_enabled()?VI("Đang bật", "已开启"):VI("Đang tắt", "已关闭"),signature};
     const int personal_icons[]={4,5,16,10};
-    setting_group(fb,SETTINGS_PERSONAL_Y-49,"个性化功能",SETTINGS_PERSONAL_Y,
+    setting_group(fb,SETTINGS_PERSONAL_Y-49,VI("Cá nhân hoá", "个性化功能"),SETTINGS_PERSONAL_Y,
                   personal_icons,personal_labels,personal_values,SETTINGS_PERSONAL_ROWS);
 #if KIIKO_BOARD_METALIO47
-    const char *maintenance_labels[]={"系统升级","内存卡恢复","保存与恢复","屏幕修复","BOOT 刷机","恢复出厂设置"};
-    const char *maintenance_values[]={"OTA / TF 卡","挂卡与字体","配置","清除条纹","电脑刷机","重置系统"};
+    const char *maintenance_labels[]={VI("Cập nhật hệ thống", "系统升级"),VI("Khôi phục thẻ nhớ TF", "内存卡恢复"),VI("Sao lưu cấu hình", "保存与恢复"),VI("Khử bóng mờ màn hình", "屏幕修复"),VI("Cổng nạp BOOT USB", "BOOT 刷机"),VI("Khôi phục cài đặt gốc", "恢复出厂设置")};
+    const char *maintenance_values[]={VI("Wi-Fi / Thẻ TF", "OTA / TF 卡"),VI("Thẻ TF & Font", "挂卡与字体"),VI("Thẻ TF", "配置"),VI("Làm sạch sọc", "清除条纹"),VI("Nạp USB (PC)", "电脑刷机"),VI("Đặt lại máy", "重置系统")};
     const int maintenance_icons[]={12,11,8,17,13,11};
 #else
-    const char *maintenance_labels[]={"系统升级","保存与恢复","屏幕修复","BOOT 刷机","恢复出厂设置"};
-    const char *maintenance_values[]={"OTA / TF 卡","配置","清除条纹","电脑刷机","重置系统"};
+    const char *maintenance_labels[]={VI("Cập nhật hệ thống", "系统升级"),VI("Sao lưu cấu hình", "保存与恢复"),VI("Khử bóng mờ màn hình", "屏幕修复"),VI("Cổng nạp BOOT USB", "BOOT 刷机"),VI("Khôi phục cài đặt gốc", "恢复出厂设置")};
+    const char *maintenance_values[]={VI("Wi-Fi / Thẻ TF", "OTA / TF 卡"),VI("Thẻ TF", "配置"),VI("Làm sạch sọc", "清除条纹"),VI("Nạp USB (PC)", "电脑刷机"),VI("Đặt lại máy", "重置系统")};
     const int maintenance_icons[]={12,8,17,13,11};
 #endif
-    setting_group(fb,SETTINGS_MAINTENANCE_Y-49,"升级和恢复",SETTINGS_MAINTENANCE_Y,
+    setting_group(fb,SETTINGS_MAINTENANCE_Y-49,VI("Cập nhật & Hệ thống", "升级和恢复"),SETTINGS_MAINTENANCE_Y,
                   maintenance_icons,maintenance_labels,maintenance_values,SETTINGS_MAINTENANCE_ROWS);
     // 主列表也要有一行提示位：确认、修复结果都写在这里，不然点了没有任何回音。
     // The main list needs a notice line too: confirmation and the repair result land here, or a tap
     // would have no answer at all.
     ui_fill_rect_fast((EpdRect){0,0,UI_LOCK_WIDTH,160},UI_GRAY_WHITE,fb);
     ui_nav_status(fb);
-    ui_text(fb, 36, 91, 52, "设置", EPD_DRAW_ALIGN_LEFT, false);
+    ui_text(fb, 36, 91, VI(44, 52), VI("Cài đặt", "设置"), EPD_DRAW_ALIGN_LEFT, false);
     if (s_notice[0]) {
+#if KIIKO_BOARD_METALIO47
+        const int notice_x = 36 + ui_text_fixed_width_px(ui_text_effective_px(44), "Cài đặt") + 20;
+#else
         const int notice_x=36+2*ui_text_effective_px(52)+24;
+#endif
         char notice[sizeof(s_notice)];snprintf(notice,sizeof(notice),"%s",s_notice);
         while(notice[0] && ui_text_fixed_width_px(20,notice)>UI_LOCK_WIDTH-notice_x-36) {
             size_t n=strlen(notice)-1;while(n && ((unsigned char)notice[n]&0xc0)==0x80)--n;notice[n]=0;
         }
-        ui_text_fixed_vc(fb,notice_x,ui_text_ink_center_y(91,52,"设置"),20,notice,EPD_DRAW_ALIGN_LEFT,false);
+        ui_text_fixed_vc(fb,notice_x,ui_text_ink_center_y(91,VI(44, 52),VI("Cài đặt", "设置")),20,notice,EPD_DRAW_ALIGN_LEFT,false);
     }
     settings_navigation(fb);
 #if KIIKO_BOARD_METALIO47
@@ -1772,7 +1792,7 @@ static bool settings_take_lock_style_return(void) {
 static app_redraw_t settings_open_lock_images(app_ctx_t *ctx, const char *path, bool transparent) {
     extern const app_desc_t app_image;
     if(!app_image_request_lock_picker(path,transparent)) {
-        snprintf(s_notice,sizeof(s_notice),"图片路径无法打开，请重新选择");
+        snprintf(s_notice,sizeof(s_notice),VI("Không mở được đường dẫn ảnh, hãy chọn lại", "图片路径无法打开，请重新选择"));
         return APP_REDRAW_PAGE;
     }
     ctx->request_app=&app_image;
@@ -1836,8 +1856,8 @@ static bool ble_receive_feedback(void) {
             const ble_pt_action_t action = s_ble_learning == 1 ? BLE_PT_ACTION_PREV : BLE_PT_ACTION_NEXT;
             const esp_err_t error = ble_pt_bind(action, &raw.frame);
             snprintf(s_ble_feedback, sizeof(s_ble_feedback), "%s",
-                     error == ESP_OK ? (action == BLE_PT_ACTION_PREV ? "识别成功 · 已绑定上一页" : "识别成功 · 已绑定下一页")
-                                     : "识别成功 · 绑定保存失败，请重试");
+                     error == ESP_OK ? (action == BLE_PT_ACTION_PREV ? VI("Thành công · Đã gán Trang trước", "识别成功 · 已绑定上一页") : VI("Thành công · Đã gán Trang sau", "识别成功 · 已绑定下一页"))
+                                     : VI("Nhận nút nhưng lưu lỗi, vui lòng thử lại", "识别成功 · 绑定保存失败，请重试"));
             s_ble_learning = 0;
             s_ble_scroll = 0;
             changed = true;
@@ -1846,7 +1866,7 @@ static bool ble_receive_feedback(void) {
             break;
         }
         if (!s_ble_feedback[0]) {
-            snprintf(s_ble_feedback, sizeof(s_ble_feedback), "识别成功 · 已收到翻页器按键");
+            snprintf(s_ble_feedback, sizeof(s_ble_feedback), VI("Thành công · Đã nhận tín hiệu nút bấm", "识别成功 · 已收到翻页器按键"));
             s_ble_scroll = 0;
             changed = true;
         }
@@ -1870,7 +1890,7 @@ static app_redraw_t reset_tick(void) {
     }
     if(error==ESP_OK) {esp_restart();return APP_REDRAW_NONE;}
     s_reset_confirm=false;
-    snprintf(s_reset_notice,sizeof(s_reset_notice),"恢复未完成，请稍后重试：%s",esp_err_to_name(error));
+    snprintf(s_reset_notice,sizeof(s_reset_notice),VI("Khôi phục lỗi, thử lại sau: %s", "恢复未完成，请稍后重试：%s"),esp_err_to_name(error));
     return APP_REDRAW_PAGE;
 }
 
@@ -1889,10 +1909,10 @@ static app_redraw_t on_tick(app_ctx_t *ctx) {
         s_panel_repair_pending = false;
         if (s_page != SETTINGS_MAIN) return APP_REDRAW_NONE;
         s_scroll_present_pending = false;
-        snprintf(s_notice, sizeof(s_notice), "屏幕修复完成；若条纹仍在可再做一次");
+        snprintf(s_notice, sizeof(s_notice), VI("Khử bóng mờ xong; chạy lại nếu còn vệt mờ", "屏幕修复完成；若条纹仍在可再做一次"));
         render(ctx, ctx->fb);
         if (display_panel_repair(ctx->hl) != EPD_DRAW_SUCCESS) {
-            snprintf(s_notice, sizeof(s_notice), "屏幕输出未完成，请稍后重试");
+            snprintf(s_notice, sizeof(s_notice), VI("Làm mới màn hình chưa xong, thử lại", "屏幕输出未完成，请稍后重试"));
             return APP_REDRAW_FULL;
         }
         return APP_REDRAW_DONE;
@@ -1987,7 +2007,7 @@ static app_redraw_t on_tick(app_ctx_t *ctx) {
         s_boot_connected=metalio_download_connected();
         if (err==ESP_OK) s_boot_notice[0]=0;
         else snprintf(s_boot_notice,sizeof(s_boot_notice),err==ESP_ERR_NOT_FINISHED ?
-            "存储或传输正在使用，请稍后重试" : "BOOT 切换失败：%s",esp_err_to_name(err));
+            VI("Thẻ nhớ hoặc Wi-Fi đang bận, thử lại sau", "存储或传输正在使用，请稍后重试") : VI("Vào chế độ BOOT lỗi: %s", "BOOT 切换失败：%s"),esp_err_to_name(err));
         return APP_REDRAW_PAGE;
     }
     if (s_page==SETTINGS_BOOT && app_download_active()) {
@@ -2047,12 +2067,12 @@ static app_redraw_t on_tick(app_ctx_t *ctx) {
     }
     ESP_LOGI(TAG, "time sync network=%d ready=%d utc=%lu result=%s",
              network.mode, network.network_ready, (unsigned long)utc, esp_err_to_name(err));
-    const char *notice = err == ESP_OK ? "WiFi 对时完成，内部时钟已接管" :
-        network_time_received ? "已获取网络时间，内部时钟写入失败" :
-        err == ESP_ERR_NOT_FOUND ? "请先在 WiFi 设置中配置网络" :
-        err == ESP_ERR_INVALID_STATE ? "WiFi 尚未连接，请稍后再试" :
-        err == ESP_ERR_TIMEOUT ? "网络对时超时，请检查网络后重试" :
-        "网络对时失败，请检查网络后重试";
+    const char *notice = err == ESP_OK ? VI("Đồng bộ giờ Wi-Fi thành công (UTC+7)", "WiFi 对时完成，内部时钟已接管") :
+        network_time_received ? VI("Đã lấy giờ mạng, ghi đồng hồ nội bộ lỗi", "已获取网络时间，内部时钟写入失败") :
+        err == ESP_ERR_NOT_FOUND ? VI("Hãy kết nối Wi-Fi trong Cài đặt trước", "请先在 WiFi 设置中配置网络") :
+        err == ESP_ERR_INVALID_STATE ? VI("Wi-Fi chưa kết nối, vui lòng thử lại", "WiFi 尚未连接，请稍后再试") :
+        err == ESP_ERR_TIMEOUT ? VI("Đồng bộ giờ quá hạn, kiểm tra mạng", "网络对时超时，请检查网络后重试") :
+        VI("Đồng bộ giờ thất bại, kiểm tra mạng", "网络对时失败，请检查网络后重试");
     snprintf(s_notice, sizeof(s_notice), "%s", notice);
     return APP_REDRAW_PAGE;
 }
@@ -2085,15 +2105,15 @@ static app_redraw_t profile_editor_gesture(app_ctx_t *ctx, const ui_gesture_even
     return result == UI_KEYBOARD_CHANGED ? profile_editor_paint(ctx, false) : APP_REDRAW_NONE;
 save_text:
     if (ui_keyboard_pending()) {
-        snprintf(s_editor_notice, sizeof(s_editor_notice), "请先选择候选字");
+        snprintf(s_editor_notice, sizeof(s_editor_notice), VI("Vui lòng hoàn tất nhập liệu trước", "请先选择候选字"));
         return APP_REDRAW_PAGE;
     }
     if (s_editor_signature) app_settings_set_status_signature(s_editor);
     else if (s_editor[0]) app_settings_set_device_name(s_editor);
-    else { snprintf(s_editor_notice, sizeof(s_editor_notice), "设备名称不能为空"); return APP_REDRAW_PAGE; }
+    else { snprintf(s_editor_notice, sizeof(s_editor_notice), VI("Tên thiết bị không được để trống", "设备名称不能为空")); return APP_REDRAW_PAGE; }
     const char *saved = s_editor_signature ? app_settings_status_signature() : app_settings_device_name();
     if (strcmp(saved, s_editor)) {
-        snprintf(s_editor_notice, sizeof(s_editor_notice), "保存失败，请检查设置存储空间");
+        snprintf(s_editor_notice, sizeof(s_editor_notice), VI("Lưu thất bại, kiểm tra bộ nhớ cài đặt", "保存失败，请检查设置存储空间"));
         return APP_REDRAW_PAGE;
     }
     ui_keyboard_end();
@@ -2159,7 +2179,7 @@ static app_redraw_t sd_recovery_gesture(app_ctx_t *ctx,const ui_gesture_event_t 
     if(ui_rect_hit(sd_recovery_button(),ev->x0,ev->y0)) {
         esp_err_t error=app_sd_recovery_begin(ctx->now_ms);
         snprintf(s_sd_notice,sizeof(s_sd_notice),"%s",error==ESP_OK?"":
-            "请先退出传书、USB读卡和升级，再重试");
+            VI("Hãy thoát truyền sách, USB và OTA trước", "请先退出传书、USB读卡和升级，再重试"));
         return APP_REDRAW_PAGE;
     }
     if(ev->y0<190 && ev->x0<170) {s_page=SETTINGS_MAIN;settings_prepare_profile();return APP_REDRAW_PAGE;}
@@ -2190,7 +2210,7 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
             if (i) {
                 app_settings_set_font_path(s_font_sync_path);
                 if (strcmp(app_settings_font_path(),s_font_sync_path)) {
-                    snprintf(s_notice,sizeof(s_notice),"保存失败，请重试");return APP_REDRAW_PAGE;
+                    snprintf(s_notice,sizeof(s_notice),VI("Lưu thất bại, vui lòng thử lại", "保存失败，请重试"));return APP_REDRAW_PAGE;
                 }
             }
             s_notice[0]=0;s_font_sync_confirm=false;return APP_REDRAW_PAGE;
@@ -2209,7 +2229,7 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
     if (s_page == SETTINGS_LOCK_PIN && ev->type == UI_GESTURE_TAP && lock_pin_available() &&
         (ui_rect_hit((EpdRect){36,406,612,70},ev->x0,ev->y0) ||
          (lock_pin_enabled() && ui_rect_hit((EpdRect){36,512,612,70},ev->x0,ev->y0)))) {
-        if (ctx->now_ms < s_pin_retry_at) { snprintf(s_notice, sizeof(s_notice), "请等待后重试"); return APP_REDRAW_PAGE; }
+        if (ctx->now_ms < s_pin_retry_at) { snprintf(s_notice, sizeof(s_notice), VI("Vui lòng chờ một lát rồi thử lại", "请等待后重试")); return APP_REDRAW_PAGE; }
         pin_setup_open(ctx, ev->y0 >= 512); return APP_REDRAW_PAGE;
     }
 
@@ -2460,7 +2480,7 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
             unsigned next=prior>=200?100:prior+10;
             app_settings_set_system_font_size(next);
             if (app_settings_system_font_size()!=next) {
-                snprintf(s_notice,sizeof(s_notice),"保存失败，请重试");return APP_REDRAW_PAGE;
+                snprintf(s_notice,sizeof(s_notice),VI("Lưu thất bại, vui lòng thử lại", "保存失败，请重试"));return APP_REDRAW_PAGE;
             }
             s_font_page=0;
             if (s_main_scroll>SETTINGS_SCROLL_MAX) s_main_scroll=SETTINGS_SCROLL_MAX;
@@ -2483,7 +2503,7 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
             snprintf(s_font_sync_path,sizeof(s_font_sync_path),"%s",item?item->path:"");
             app_settings_set_system_font_path(s_font_sync_path);
             if (strcmp(app_settings_system_font_path(),s_font_sync_path)) {
-                snprintf(s_notice,sizeof(s_notice),"保存失败，请重试");return APP_REDRAW_PAGE;
+                snprintf(s_notice,sizeof(s_notice),VI("Lưu thất bại, vui lòng thử lại", "保存失败，请重试"));return APP_REDRAW_PAGE;
             }
             app_font_activate_system();s_notice[0]=0;
             s_font_sync_confirm=strcmp(app_settings_font_path(),s_font_sync_path)!=0;
@@ -2573,7 +2593,7 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
     if (s_page == SETTINGS_TIME) {
         if (y >= 407 && y < 477) {
             s_notice[0] = 0; s_sync_pending = true;
-            snprintf(s_notice, sizeof(s_notice), "正在获取网络时间…");
+            snprintf(s_notice, sizeof(s_notice), VI("Đang đồng bộ giờ qua Internet…", "正在获取网络时间…"));
             return APP_REDRAW_PAGE;
         }
         if (y >= 518 && y < 588) { time_open(); return APP_REDRAW_PAGE; }
@@ -2607,15 +2627,15 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
             s_config_confirm = false;
             esp_err_t err = app_settings_backup_save();
             snprintf(s_notice, sizeof(s_notice), "%s",
-                     err == ESP_OK ? "已保存到 TF 卡根目录" :
-                     err == ESP_ERR_INVALID_STATE ? "未识别到 TF 卡，请插卡后重试" :
-                     "保存失败，请检查 TF 卡剩余空间");
+                     err == ESP_OK ? VI("Đã sao lưu ra thư mục gốc thẻ nhớ TF", "已保存到 TF 卡根目录") :
+                     err == ESP_ERR_INVALID_STATE ? VI("Chưa nhận thẻ nhớ TF, hãy lắp thẻ", "未识别到 TF 卡，请插卡后重试") :
+                     VI("Sao lưu lỗi, kiểm tra dung lượng thẻ TF", "保存失败，请检查 TF 卡剩余空间"));
             return APP_REDRAW_PAGE;
         }
         if (y >= 681 && y < 764) {
             if (!s_config_confirm) {
                 s_config_confirm = true;
-                snprintf(s_notice, sizeof(s_notice), "恢复将覆盖当前设置，请再点按一次确认");
+                snprintf(s_notice, sizeof(s_notice), VI("Khôi phục sẽ ghi đè cài đặt, chạm lại để xác nhận", "恢复将覆盖当前设置，请再点按一次确认"));
                 return APP_REDRAW_PAGE;
             }
             s_config_confirm = false;
@@ -2633,12 +2653,12 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
             if (err == ESP_OK)
                 (void)read_pico_transfer_get_saved_wifi(saved_ssid, &wifi_saved);
             snprintf(s_notice, sizeof(s_notice), "%s",
-                     err == ESP_OK ? (wifi_saved ? "配置与阅读记录已恢复；WiFi 请重新连接" :
-                                                   "配置与阅读记录已恢复") :
-                     err == ESP_ERR_INVALID_STATE ? "未识别到 TF 卡，请插卡后重试" :
-                     err == ESP_ERR_NOT_FOUND ? "未找到配置备份文件" :
-                     err == ESP_ERR_INVALID_RESPONSE ? "配置文件损坏或版本不兼容" :
-                     "恢复未完成，请重试");
+                     err == ESP_OK ? (wifi_saved ? VI("Đã khôi phục cài đặt & tiến độ; hãy nối lại Wi-Fi", "配置与阅读记录已恢复；WiFi 请重新连接") :
+                                                   VI("Đã khôi phục cài đặt và tiến độ đọc", "配置与阅读记录已恢复")) :
+                     err == ESP_ERR_INVALID_STATE ? VI("Chưa nhận thẻ nhớ TF, hãy lắp thẻ", "未识别到 TF 卡，请插卡后重试") :
+                     err == ESP_ERR_NOT_FOUND ? VI("Không tìm thấy tệp sao lưu trên thẻ TF", "未找到配置备份文件") :
+                     err == ESP_ERR_INVALID_RESPONSE ? VI("Tệp sao lưu bị hỏng hoặc không tương thích", "配置文件损坏或版本不兼容") :
+                     VI("Khôi phục chưa xong, vui lòng thử lại", "恢复未完成，请重试"));
             return APP_REDRAW_PAGE;
         }
         return APP_REDRAW_NONE;
@@ -2653,7 +2673,7 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
         // 学习时轻点取消；识别结果轻点后返回开关。/ Tap to cancel learning or dismiss the received-key result.
         if (s_ble_learning) {
             s_ble_learning = 0;
-            snprintf(s_ble_notice, sizeof(s_ble_notice), "已取消学习");
+            snprintf(s_ble_notice, sizeof(s_ble_notice), VI("Đã huỷ gán nút", "已取消学习"));
             return APP_REDRAW_PAGE;
         }
         if (s_ble_feedback[0] && ty >= 202 - s_ble_scroll && ty < 328 - s_ble_scroll) {
@@ -2669,12 +2689,12 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
             // self-locked stack leaves the user no way to try again.
             if (!app_settings_ble_turner()) ble_pt_reset_failure();
             snprintf(s_ble_notice, sizeof(s_ble_notice), "%s",
-                     app_settings_ble_turner() ? "已开启，正在等待设备" : "已关闭，蓝牙内存已释放");
+                     app_settings_ble_turner() ? VI("Đã bật Bluetooth, đang chờ kết nối", "已开启，正在等待设备") : VI("Đã tắt Bluetooth và giải phóng RAM", "已关闭，蓝牙内存已释放"));
             return APP_REDRAW_PAGE;
         }
         if (ty >= l.scan_entry_top && ty < l.scan_entry_top + BLE_ROW_H) {
             if (!app_settings_ble_turner() || !ble_pt_running()) {
-                snprintf(s_ble_notice, sizeof(s_ble_notice), "请先开启蓝牙翻页器"); return APP_REDRAW_PAGE;
+                snprintf(s_ble_notice, sizeof(s_ble_notice), VI("Hãy bật công tắc Bluetooth trước", "请先开启蓝牙翻页器")); return APP_REDRAW_PAGE;
             }
             // 进扫描页就开持续扫描，离页时停掉。/ Scan continuously while the page is open.
             ble_pt_scan_start(BLE_PT_SCAN_FOREVER);
@@ -2690,7 +2710,7 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
             // the whole row, so comparing y alone makes the entire row count as the button.
             if (ev->x0 >= btn.x && ev->x0 < btn.x + btn.width && ty >= btn.y && ty < btn.y + btn.height) {
                 if (!ble_pt_connected()) {
-                    snprintf(s_ble_notice, sizeof(s_ble_notice), "请先连接翻页器再学习按键");
+                    snprintf(s_ble_notice, sizeof(s_ble_notice), VI("Hãy kết nối nút bấm trước khi gán phím", "请先连接翻页器再学习按键"));
                     return APP_REDRAW_PAGE;
                 }
                 ble_pt_raw_t stale;
@@ -2715,19 +2735,19 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
             if (ev->x0 >= btn.x && ev->x0 < btn.x + btn.width && ty >= btn.y && ty < btn.y + btn.height) {
 #if KIIKO_BOARD_METALIO47
                 const esp_err_t forgotten=ble_pt_forget(bond->addr);
-                snprintf(s_ble_notice,sizeof(s_ble_notice),"%s",forgotten==ESP_OK?"已删除该配对":
-                    forgotten==ESP_ERR_INVALID_STATE?"请先开启蓝牙，再删除配对":"删除失败，请重试");
+                snprintf(s_ble_notice,sizeof(s_ble_notice),"%s",forgotten==ESP_OK?VI("Đã xoá thiết bị đã ghép đôi", "已删除该配对"):
+                    forgotten==ESP_ERR_INVALID_STATE?VI("Hãy bật Bluetooth trước khi xoá ghép đôi", "请先开启蓝牙，再删除配对"):VI("Xoá thất bại, vui lòng thử lại", "删除失败，请重试"));
 #else
                 if (ble_pt_connected()) ble_pt_disconnect();
                 ble_pt_forget(bond->addr);
-                snprintf(s_ble_notice, sizeof(s_ble_notice), "已删除该配对");
+                snprintf(s_ble_notice, sizeof(s_ble_notice), VI("Đã xoá thiết bị đã ghép đôi", "已删除该配对"));
 #endif
                 return APP_REDRAW_PAGE;
             }
             if (ty >= l.bond_top[i] && ty < l.bond_top[i] + BLE_ROW_H) {
                 if (ble_pt_connected() || ble_pt_connecting()) ble_pt_disconnect();
                 snprintf(s_ble_notice, sizeof(s_ble_notice),
-                         ble_pt_connect(bond->addr) == ESP_OK ? "正在连接…" : "连接失败，请重试");
+                         ble_pt_connect(bond->addr) == ESP_OK ? VI("Đang kết nối…", "正在连接…") : VI("Kết nối thất bại, vui lòng thử lại", "连接失败，请重试"));
                 return APP_REDRAW_PAGE;
             }
         }
@@ -2748,7 +2768,7 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
             ble_pt_scan_stop();
             if (ble_pt_connected() || ble_pt_connecting()) ble_pt_disconnect();
             snprintf(s_ble_notice, sizeof(s_ble_notice),
-                     ble_pt_connect(dev->addr) == ESP_OK ? "正在连接…" : "连接失败，请重试");
+                     ble_pt_connect(dev->addr) == ESP_OK ? VI("Đang kết nối…", "正在连接…") : VI("Kết nối thất bại, vui lòng thử lại", "连接失败，请重试"));
             s_page = SETTINGS_BLUETOOTH;
             s_ble_scroll = 0;
             return APP_REDRAW_PAGE;
@@ -2810,7 +2830,7 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
             // refresh can never cover that stripe. One tap runs the blind full-screen pass, which
             // then pushes the current page -- navigation bar included -- back onto the panel.
             s_panel_repair_pending=true;
-            snprintf(s_notice,sizeof(s_notice),"屏幕修复中…");
+            snprintf(s_notice,sizeof(s_notice),VI("Đang khử bóng mờ màn hình…", "屏幕修复中…"));
             return APP_REDRAW_PAGE;
         }
 #if KIIKO_BOARD_METALIO47
@@ -3025,7 +3045,7 @@ const app_desc_t app_device_settings = {
 #else
     .binary_ui = false,
 #endif
-    .title = "设置 Settings", .detail = "显示、连接与设备", .enter_full = false,
+    .title = VI("Cài đặt", "设置 Settings"), .detail = VI("Hiển thị, kết nối và hệ thống", "显示、连接与设备"), .enter_full = false,
     .owns_keys = true, .menu_handle_enabled = no_menu_handle,
     .main_page_visible = main_page_visible, .edge_back_enabled = settings_edge_back,
     .back_swipe_area=settings_back_swipe_area,

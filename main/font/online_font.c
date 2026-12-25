@@ -5,6 +5,7 @@
  * Frozen: never stop another transfer session, bypass TLS, or apply a downloaded face.
  */
 #include "online_font.h"
+#include "../ui_lang.h"
 #include "online_font_store.h"
 #include <errno.h>
 #include <stdatomic.h>
@@ -122,29 +123,29 @@ static void worker(void *arg){
     const char *source=ONLINE_FONT_DIRECTORY "/.kiiko-font.source";
     bool owned=false,ble_lease=false;uint8_t *buffer=NULL;FILE *file=NULL;
     esp_http_client_handle_t client=NULL;esp_err_t result=ESP_FAIL;
-    const char *message="下载失败，请重试";
+    const char *message=VI("Tải thất bại, vui lòng thử lại","下载失败，请重试");
     if(!item||cancelled(NULL))goto done;
     read_pico_sd_info_t sd={0};
-    if(read_pico_sd_get_info(&sd)!=ESP_OK||!sd.mounted){message="请先插入TF卡";goto done;}
-    if(read_pico_sd_refresh_space()!=ESP_OK||read_pico_sd_get_info(&sd)!=ESP_OK||!sd.space_valid){message="无法确认TF可用空间";goto done;}
+    if(read_pico_sd_get_info(&sd)!=ESP_OK||!sd.mounted){message=VI("Vui lòng lắp thẻ nhớ TF","请先插入TF卡");goto done;}
+    if(read_pico_sd_refresh_space()!=ESP_OK||read_pico_sd_get_info(&sd)!=ESP_OK||!sd.space_valid){message=VI("Không kiểm tra được dung lượng thẻ TF","无法确认TF可用空间");goto done;}
     uint64_t needed=item->source_size+(item->deflate_size?item->size:0)+strlen(item->license)+131072u;
-    if(sd.free_bytes<needed){message="TF卡可用空间不足";goto done;}
+    if(sd.free_bytes<needed){message=VI("Thẻ nhớ TF không đủ dung lượng","TF卡可用空间不足");goto done;}
     if(!make_directory("/sdcard/assets")||!make_directory(ONLINE_FONT_DIRECTORY))goto done;
     if(online_font_store_installed(item,ONLINE_FONT_DIRECTORY)){result=ESP_OK;goto done;}
     // 字体下载独占一个临时BLE租约，结束按原用户配置恢复，不持久改开关。
     // Borrow a BLE lease for font transfer; restore the original user preference on completion.
-    result=ble_pt_network_acquire();if(result!=ESP_OK){message="蓝牙正在忙，请稍后重试";goto done;}ble_lease=true;
+    result=ble_pt_network_acquire();if(result!=ESP_OK){message=VI("Bluetooth đang bận, thử lại sau","蓝牙正在忙，请稍后重试");goto done;}ble_lease=true;
     result=ensure_network(&owned);
-    if(result!=ESP_OK){message=result==ESP_ERR_NOT_FOUND?"请先在WiFi设置中连接网络":"WiFi连接失败，请重试";goto done;}
-    if(time(NULL)<1704067200){message="请先完成WiFi对时";result=ESP_ERR_INVALID_STATE;goto done;}
+    if(result!=ESP_OK){message=result==ESP_ERR_NOT_FOUND?VI("Hãy kết nối Wi-Fi trong Cài đặt trước","请先在WiFi设置中连接网络"):VI("Kết nối Wi-Fi thất bại, thử lại","WiFi连接失败，请重试");goto done;}
+    if(time(NULL)<1704067200){message=VI("Hãy đồng bộ giờ qua Wi-Fi trước","请先完成WiFi对时");result=ESP_ERR_INVALID_STATE;goto done;}
     if(cancelled(NULL)){result=ESP_ERR_INVALID_STATE;goto done;}
     buffer=heap_caps_malloc(8192,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
-    if(!buffer){message="内存不足，请稍后重试";result=ESP_ERR_NO_MEM;goto done;}
-    client=open_source(item->url);if(!client){result=ESP_FAIL;message="无法连接字体下载源";goto done;}
+    if(!buffer){message=VI("Không đủ bộ nhớ, vui lòng thử lại","内存不足，请稍后重试");result=ESP_ERR_NO_MEM;goto done;}
+    client=open_source(item->url);if(!client){result=ESP_FAIL;message=VI("Không thể kết nối máy chủ font","无法连接字体下载源");goto done;}
     int64_t length=esp_http_client_get_content_length(client);
-    if(length>0&&(uint64_t)length!=item->source_size){message="字体文件大小不符";result=ESP_ERR_INVALID_SIZE;goto done;}
+    if(length>0&&(uint64_t)length!=item->source_size){message=VI("Kích thước tệp font không khớp","字体文件大小不符");result=ESP_ERR_INVALID_SIZE;goto done;}
     file=fopen(source,"wb");if(!file){result=ESP_FAIL;goto done;}
-    state(ONLINE_FONT_DOWNLOADING,"正在下载");
+    state(ONLINE_FONT_DOWNLOADING,VI("Đang tải font...","正在下载"));
     uint32_t received=0;int64_t idle=esp_timer_get_time();
     result=ESP_FAIL;
     while(!cancelled(NULL)){
@@ -164,7 +165,7 @@ static void worker(void *arg){
     file=NULL;
     esp_http_client_cleanup(client);client=NULL;
     if(result==ESP_OK&&!cancelled(NULL)){
-        state(ONLINE_FONT_VERIFYING,"正在校验");message="文件校验或安装失败";
+        state(ONLINE_FONT_VERIFYING,VI("Đang kiểm tra SHA-256...","正在校验"));message=VI("Kiểm tra hoặc cài đặt font thất bại","文件校验或安装失败");
         result=online_font_store_commit(item,ONLINE_FONT_DIRECTORY,source,cancelled,NULL);
     }
 done:
@@ -175,8 +176,8 @@ done:
     if(owned)read_pico_transfer_stop();
     if(ble_lease)ble_pt_network_release();
     bool aborted=cancelled(NULL);
-    if(aborted)state(ONLINE_FONT_CANCELLED,"已取消下载");
-    else if(result==ESP_OK)state(ONLINE_FONT_DONE,"下载完成，请返回选择字体");
+    if(aborted)state(ONLINE_FONT_CANCELLED,VI("Đã huỷ tải font","已取消下载"));
+    else if(result==ESP_OK)state(ONLINE_FONT_DONE,VI("Tải xong! Quay lại để chọn font","下载完成，请返回选择字体"));
     else{state(ONLINE_FONT_FAILED,message);ESP_LOGW(TAG,"item=%u failed: %s",index,esp_err_to_name(result));}
     portENTER_CRITICAL(&s_lock);s_status.busy=false;++s_status.revision;portEXIT_CRITICAL(&s_lock);
     atomic_store(&s_running,false);vTaskDelete(NULL);
@@ -187,9 +188,9 @@ esp_err_t online_font_start(unsigned index){
     atomic_store(&s_cancel,false);
     portENTER_CRITICAL(&s_lock);uint32_t revision=s_status.revision+1;
     s_status=(online_font_status_t){.phase=ONLINE_FONT_CONNECTING,.item=index,.total=item->source_size,.revision=revision,.busy=true};
-    snprintf(s_status.message,sizeof(s_status.message),"正在连接WiFi");portEXIT_CRITICAL(&s_lock);
+    snprintf(s_status.message,sizeof(s_status.message),VI("Đang kết nối Wi-Fi...","正在连接WiFi"));portEXIT_CRITICAL(&s_lock);
     if(xTaskCreate(worker,"font_online",8192,(void *)(uintptr_t)index,3,NULL)!=pdPASS){
-        state(ONLINE_FONT_FAILED,"内存不足，请稍后重试");
+        state(ONLINE_FONT_FAILED,VI("Không đủ bộ nhớ, vui lòng thử lại","内存不足，请稍后重试"));
         portENTER_CRITICAL(&s_lock);s_status.busy=false;portEXIT_CRITICAL(&s_lock);
         atomic_store(&s_running,false);return ESP_ERR_NO_MEM;
     }

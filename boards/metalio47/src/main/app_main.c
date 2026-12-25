@@ -110,18 +110,16 @@ static void draw_startup_frame(uint8_t *framebuffer) {
     ui_clear_page(framebuffer);
     const int cx = epd_rotated_display_width() / 2;
     const int cy = epd_rotated_display_height() / 2;
-    static const char *const wordmark[] = {"K", "i", "i", "k", "o", "r", "e", "a", "d"};
-    static const char *const caption[] = {"准", "备", "资", "源"};
+    static const char *const wordmark[] = {"M", "s", "t", "u", "p", "i", "d"};
+    static const char *const caption[] = {"Đang khởi động..."};
     const struct {
         const char *text;
         const char *const *letters;
         int count, px, tracking, gray, center_y;
     } lines[] = {
-        {"Kiikoread", wordmark, 9, 72, 2, 0, cy - 50},
-        {"准备资源", caption, 4, 24, 8, 7, cy + 20},
+        {"Mstupid", wordmark, 7, 74, 3, 0, cy - 50},
+        {"Đang khởi động...", caption, 1, 24, 0, 7, cy + 24},
     };
-    // 以实际字宽居中，疏朗品牌字距与浅灰提示形成层次，不引入新的字体或位图。
-    // Center measured advances; tracked branding and a muted caption add hierarchy without new fonts or bitmaps.
     for (size_t row = 0; row < sizeof(lines) / sizeof(lines[0]); ++row) {
         int above = 0, below = 0;
         ui_font_measure_line_px(lines[row].px, lines[row].text, &above, &below);

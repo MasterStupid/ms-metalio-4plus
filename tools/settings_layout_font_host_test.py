@@ -43,6 +43,7 @@ unit=r'''
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#define VI(vi,zh) zh
 typedef struct{int x,y,width,height;}EpdRect;
 typedef enum{APP_REDRAW_NONE,APP_REDRAW_PAGE}app_redraw_t;
 typedef struct{int type,x0,y0;}ui_gesture_event_t;

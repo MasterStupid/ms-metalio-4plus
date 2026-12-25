@@ -10,6 +10,7 @@
  * User revision: lock entry selects the system face; truncation must measure the actual UI face and size.
  */
 #include "book_ticket.h"
+#include "../ui_lang.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -59,7 +60,11 @@ static uint32_t local_day(void) {
         if (pmu && pmu->time_synced && pmu->unix_sec >= 1704067200) now = pmu->unix_sec;
     }
     if (now < 1704067200) return 0;
+#if KIIKO_BOARD_METALIO47
+    return (uint32_t)((now + 7 * 3600) / 86400);
+#else
     return (uint32_t)((now + 8 * 3600) / 86400);
+#endif
 }
 static void stats_load(ticket_stats_t *out) {
     memset(out, 0, sizeof(*out));
@@ -350,7 +355,7 @@ bool book_ticket_draw(uint8_t *fb, bool reader_background) {
     book_progress_t progress = {0};
     bool progress_valid = file_valid && book_progress_load(path, st.st_size, &progress);
     char title[256] = {0}, author[128] = {0};
-    if (!book_name_from_path(path,title,sizeof(title),author,sizeof(author))) snprintf(title, sizeof(title), "未命名");
+    if (!book_name_from_path(path,title,sizeof(title),author,sizeof(author))) snprintf(title, sizeof(title), VI("Chưa đặt tên", "未命名"));
     char custom_title[256] = {0};
     if (book_title_get(path, custom_title, sizeof(custom_title)) && custom_title[0])
         snprintf(title, sizeof(title), "%s", custom_title);
@@ -370,7 +375,7 @@ bool book_ticket_draw(uint8_t *fb, bool reader_background) {
     cover_background_draw(fb, gray, cover_width, cover_height);
     ticket_shadow_draw(fb);
     ticket_paper_draw(fb);
-    ui_text(fb, 82, 98, 28, "Mstupid  /  阅读票根", EPD_DRAW_ALIGN_LEFT, false);
+    ui_text(fb, 82, 98, 28, VI("Mstupid  /  Thẻ đọc sách", "Mstupid  /  阅读票根"), EPD_DRAW_ALIGN_LEFT, false);
     ui_hairline(fb, 156, 82, 520, UI_GRAY_BLACK);
     int lines=ticket_heading(fb,202,112,50,title);
     if (author[0]) ticket_heading(fb,lines>1?326:274,44,28,author);
@@ -378,23 +383,23 @@ bool book_ticket_draw(uint8_t *fb, bool reader_background) {
     free(gray);
     ui_hairline(fb, 768, 82, 520, UI_GRAY_BLACK);
     char line[96];
-    if (progress_valid) snprintf(line, sizeof(line), "已读 %u%%  ·  第 %u 章", progress.pct,
+    if (progress_valid) snprintf(line, sizeof(line), VI("Đã đọc %u%%  ·  Chương %u", "已读 %u%%  ·  第 %u 章"), progress.pct,
                                  (unsigned)progress.chapter + 1);
-    else snprintf(line, sizeof(line), "已读 —  ·  章节 —");
+    else snprintf(line, sizeof(line), VI("Đã đọc —  ·  Chương —", "已读 —  ·  章节 —"));
     ticket_stat(fb, 802, 54, 34, line);
     EpdRect track = {82, 868, 520, 10};
     ui_fill_rect_fast(track, UI_GRAY_LIGHT, fb);
     track.width = progress_valid ? track.width * progress.pct / 100 : 0;
     if (track.width) ui_fill_rect_fast(track, UI_GRAY_BLACK, fb);
-    if (day && stats.day == day) snprintf(line, sizeof(line), "今日阅读 %llu 分钟  ·  翻页 %u 次",
+    if (day && stats.day == day) snprintf(line, sizeof(line), VI("Hôm nay %llu phút  ·  %u trang", "今日阅读 %llu 分钟  ·  翻页 %u 次"),
         (unsigned long long)(stats.today_seconds / 60), (unsigned)stats.today_turns);
-    else snprintf(line, sizeof(line), "今日阅读 —  ·  日期未同步");
+    else snprintf(line, sizeof(line), VI("Hôm nay —  ·  Chưa đồng bộ giờ", "今日阅读 —  ·  日期未同步"));
     ticket_stat(fb, 914, 48, 28, line);
-    snprintf(line, sizeof(line), "累计阅读 %llu 小时 %llu 分钟  ·  翻页 %u 次",
+    snprintf(line, sizeof(line), VI("Tổng đọc %llu giờ %llu phút  ·  %u trang", "累计阅读 %llu 小时 %llu 分钟  ·  翻页 %u 次"),
              (unsigned long long)(stats.total_seconds / 3600),
              (unsigned long long)((stats.total_seconds / 60) % 60), (unsigned)stats.total_turns);
     ticket_stat(fb, 969, 74, 28, line);
     ui_hairline(fb, 1050, 82, 520, UI_GRAY_BLACK);
-    ui_text(fb, 82, 1080, 26, "在每一页里，留下时间的凭证", EPD_DRAW_ALIGN_LEFT, false);
+    ui_text(fb, 82, 1080, 26, VI("Lưu giữ dấu ấn thời gian qua từng trang sách", "在每一页里，留下时间的凭证"), EPD_DRAW_ALIGN_LEFT, false);
     return true;
 }

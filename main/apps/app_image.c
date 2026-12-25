@@ -24,6 +24,7 @@
 #include "ui_gesture.h"
 #include "ui_image_dither.h"
 #include "ui_kit.h"
+#include "ui_lang.h"
 #include "ui_menu.h"
 #include "ui_nav.h"
 #if KIIKO_BOARD_METALIO47
@@ -126,7 +127,7 @@ static void scan_dir(const char *root) {
 static void scan_images(void) {
     s_count = 0;
     if (!items_alloc()) {
-        strcpy(s_message, "图片列表内存不足，请返回后重试");
+        strcpy(s_message, VI("Không đủ RAM cho danh sách ảnh, hãy thử lại", "图片列表内存不足，请返回后重试"));
         return;
     }
     // 先分配再访问列表；首次从文件管理进入时此前会解引用空指针。
@@ -135,7 +136,7 @@ static void scan_images(void) {
         const char *name = strrchr(s_requested_path, '/');
         bool png;
         if (!name || !image_name(name + 1, &png)) {
-            strcpy(s_message, "图片格式不支持");
+            strcpy(s_message, VI("Định dạng ảnh không hỗ trợ", "图片格式不支持"));
             return;
         }
         s_count = 1;
@@ -155,7 +156,7 @@ static void scan_images(void) {
     s_count = 1;
 #endif
     memset(s_items, 0, sizeof(s_items[0]));
-    strcpy(s_items[0].name, "内置灰阶测试图");
+    strcpy(s_items[0].name, VI("Ảnh thử thang xám tích hợp", "内置灰阶测试图"));
     s_items[0].png = true;
     read_pico_sd_info_t sd = {0};
     read_pico_sd_get_info(&sd);
@@ -168,7 +169,7 @@ static void scan_images(void) {
     }
 #if KIIKO_BOARD_METALIO47
     if(!s_count&&s_lock_mode!=IMAGE_LOCK_ANY)
-        snprintf(s_message,sizeof(s_message),"%s",sd.mounted?"未找到图片，请放入 pictures 文件夹":"请先挂载内存卡");
+        snprintf(s_message,sizeof(s_message),"%s",sd.mounted?"Chưa có ảnh, hãy chép vào thư mục pictures":"Hãy gắn thẻ nhớ trước");
 #endif
     if (s_page * IMAGE_ROWS >= s_count) s_page = 0;
 }
@@ -185,12 +186,12 @@ static bool load_image(int index) {
     if (from_file) {
         struct stat st;
         if (stat(item->path, &st) || st.st_size <= 0 || (uint64_t)st.st_size > IMAGE_BYTES_MAX) {
-            strcpy(s_message, "图片超过 50 MB 或无法读取"); return false;
+            strcpy(s_message, VI("Ảnh quá 50 MB hoặc không đọc được", "图片超过 50 MB 或无法读取")); return false;
         }
     }
     bool dimensions_ok = from_file ? book_image_file_dimensions(item->path, item->png, &width, &height)
                                   : book_image_dimensions(data, size, item->png, &width, &height);
-    if (!dimensions_ok || !width || !height) { strcpy(s_message, "图片格式不支持"); return false; }
+    if (!dimensions_ok || !width || !height) { strcpy(s_message, VI("Định dạng ảnh không hỗ trợ", "图片格式不支持")); return false; }
     unsigned fit_w = UI_LOCK_WIDTH, fit_h = (uint64_t)height * fit_w / width;
 #if KIIKO_BOARD_METALIO47
     const unsigned image_height = UI_LOCK_HEIGHT - 56;
@@ -203,7 +204,7 @@ static bool load_image(int index) {
     s_gray = heap_caps_malloc((size_t)fit_w * fit_h, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     bool ok = s_gray && (from_file ? book_image_file_grayscale(item->path, item->png, fit_w, fit_h, s_gray)
                                   : book_image_grayscale(data, size, item->png, fit_w, fit_h, s_gray));
-    if (!ok) { free(s_gray); s_gray = NULL; strcpy(s_message, "解码失败或内存不足"); return false; }
+    if (!ok) { free(s_gray); s_gray = NULL; strcpy(s_message, VI("Giải mã lỗi hoặc thiếu RAM", "解码失败或内存不足")); return false; }
     s_width = fit_w; s_height = fit_h; s_selected = index; s_viewing = true;
     s_message[0] = 0;
     return true;
@@ -225,7 +226,7 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
 #if KIIKO_BOARD_METALIO47
         if (!s_lock_menu)
             ui_text_vc(fb,342,UI_LOCK_HEIGHT-28,20,s_lock_mode==IMAGE_LOCK_BOOKMARK?
-                "左右滑动切换图片 · 点按设置透明书封":"左右滑动切换图片 · 点按设置壁纸",EPD_DRAW_ALIGN_CENTER,false);
+                "Vuốt trái/phải đổi ảnh · Chạm đặt bìa trong suốt":"Vuốt trái/phải đổi ảnh · Chạm đặt hình nền",EPD_DRAW_ALIGN_CENTER,false);
         if(s_lock_menu)image_lock_menu_draw(fb);
         else if(s_message[0]){
             ui_fill_round_rect(fb,(EpdRect){60,1100,564,66},16,UI_GRAY_WHITE);
@@ -237,14 +238,14 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
     ui_nav_status(fb);
     ui_nav_back(fb, 36, 79);
 #if KIIKO_BOARD_METALIO47
-    ui_text_vc(fb,342,107,34,s_lock_mode==IMAGE_LOCK_WALLPAPER?"壁纸锁屏":
-        s_lock_mode==IMAGE_LOCK_BOOKMARK?"透明书封":"图片",EPD_DRAW_ALIGN_CENTER,false);
+    ui_text_vc(fb,342,107,34,s_lock_mode==IMAGE_LOCK_WALLPAPER?"Hình nền khóa":
+        s_lock_mode==IMAGE_LOCK_BOOKMARK?"Bìa trong suốt":"Hình ảnh",EPD_DRAW_ALIGN_CENTER,false);
 #else
     ui_text_vc(fb, 342, 107, 34, "图片", EPD_DRAW_ALIGN_CENTER, false);
 #endif
     char caption[64];
 #if KIIKO_BOARD_METALIO47
-    snprintf(caption,sizeof(caption),s_lock_mode==IMAGE_LOCK_BOOKMARK?"%d 张 · 透明 PNG":"%d 张 · JPG / PNG",s_count);
+    snprintf(caption,sizeof(caption),s_lock_mode==IMAGE_LOCK_BOOKMARK?"%d ảnh · PNG trong suốt":"%d ảnh · JPG / PNG",s_count);
 #else
     snprintf(caption, sizeof(caption), "%d 张 · JPG / PNG", s_count);
 #endif
@@ -362,20 +363,20 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *event) 
                 if(!ui_rect_hit(image_lock_option(i),event->x0,event->y0))continue;
                 if(i==actions){s_lock_menu=false;s_message[0]=0;return IMAGE_ACTION_REDRAW;}
                 if(!s_items||s_selected<0||s_selected>=s_count||!s_gray||!s_items[s_selected].path[0]){
-                    snprintf(s_message,sizeof(s_message),"当前图片无法设定");return IMAGE_ACTION_REDRAW;
+                    snprintf(s_message,sizeof(s_message),"Ảnh hiện tại không thể đặt");return IMAGE_ACTION_REDRAW;
                 }
                 const unsigned style=image_lock_style(i);
                 if(style==3&&!s_items[s_selected].png){
-                    snprintf(s_message,sizeof(s_message),"透明书封请选择 PNG 图片");return IMAGE_ACTION_REDRAW;
+                    snprintf(s_message,sizeof(s_message),"Bìa trong suốt cần ảnh PNG");return IMAGE_ACTION_REDRAW;
                 }
                 const char *path=s_items[s_selected].path;
                 if(style==1)app_settings_set_wallpaper_path(path);else app_settings_set_bookmark_path(path);
                 const char *saved=style==1?app_settings_wallpaper_path():app_settings_bookmark_path();
-                if(strcmp(saved,path)){snprintf(s_message,sizeof(s_message),"设定未完成，请重试");return IMAGE_ACTION_REDRAW;}
+                if(strcmp(saved,path)){snprintf(s_message,sizeof(s_message),"Cài đặt chưa xong, hãy thử lại");return IMAGE_ACTION_REDRAW;}
                 app_settings_set_lock_style(style);
-                if(app_settings_lock_style()!=style){snprintf(s_message,sizeof(s_message),"设定未完成，请重试");return IMAGE_ACTION_REDRAW;}
+                if(app_settings_lock_style()!=style){snprintf(s_message,sizeof(s_message),"Cài đặt chưa xong, hãy thử lại");return IMAGE_ACTION_REDRAW;}
                 s_lock_menu=false;
-                snprintf(s_message,sizeof(s_message),"%s",style==1?"已设为壁纸锁屏":"已设为透明书封");
+                snprintf(s_message,sizeof(s_message),"%s",style==1?"Đã đặt làm hình nền khóa":"Đã đặt làm bìa trong suốt");
                 return IMAGE_ACTION_REDRAW;
             }
             s_lock_menu=false;s_message[0]=0;return IMAGE_ACTION_REDRAW;
@@ -433,7 +434,7 @@ const app_desc_t app_image = {
 #else
     .binary_ui = true,
 #endif
-    .title = "图片对比 Images", .detail = "灰阶测试图 / TF 卡 JPG PNG", .enter_full = false,
+    .title = VI("Hình ảnh", "图片对比 Images"), .detail = VI("Ảnh thử thang xám / JPG PNG thẻ TF", "灰阶测试图 / TF 卡 JPG PNG"), .enter_full = false,
     .owns_keys = true, .menu_handle_enabled = menu_handle_enabled, .edge_back_enabled = image_edge_back,
     .on_enter = on_enter, .on_exit = image_on_exit, .on_media_lost = on_media_lost,
     .render = render, .present = present, .on_key = on_key,

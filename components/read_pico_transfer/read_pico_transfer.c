@@ -15,6 +15,13 @@
  * Starting temporary WiFi while already connected returned invalid state, so sync now routes by connection state.
  */
 #include "read_pico_search.h"
+#ifndef VI
+#if KIIKO_BOARD_METALIO47
+#define VI(vi_text, zh_text) vi_text
+#else
+#define VI(vi_text, zh_text) zh_text
+#endif
+#endif
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -1202,12 +1209,12 @@ static esp_err_t respond_error(httpd_req_t *req, int code) {
     const char *status = code == 413 ? "413 Content Too Large" : code == 507 ? "507 Insufficient Storage" :
                          code == 408 ? "408 Request Timeout" : code == 409 ? "409 Conflict" :
                          code == 404 ? "404 Not Found" : code == 500 ? "500 Internal Server Error" : "400 Bad Request";
-    const char *body = code == 413 ? "{\"error\":\"文件超过单文件上限\"}" :
-                       code == 507 ? "{\"error\":\"存储空间不足或写入失败\"}" :
-                       code == 408 ? "{\"error\":\"连接中断或接收超时，请重试\"}" :
-                       code == 409 ? "{\"error\":\"同名文件已存在，请选择替换或跳过\",\"conflict\":true}" :
-                       code == 404 ? "{\"error\":\"图书不存在\"}" :
-                       code == 500 ? "{\"error\":\"操作失败，请重试\"}" : "{\"error\":\"文件名、格式或请求无效\"}";
+    const char *body = code == 413 ? VI("{\"error\":\"Tệp vượt quá giới hạn dung lượng cho phép\"}", "{\"error\":\"文件超过单文件上限\"}") :
+                       code == 507 ? VI("{\"error\":\"Không đủ dung lượng lưu trữ hoặc ghi lỗi\"}", "{\"error\":\"存储空间不足或写入失败\"}") :
+                       code == 408 ? VI("{\"error\":\"Mất kết nối hoặc quá thời gian nhận, thử lại\"}", "{\"error\":\"连接中断或接收超时，请重试\"}") :
+                       code == 409 ? VI("{\"error\":\"Tệp trùng tên đã tồn tại, chọn ghi đè hoặc bỏ qua\",\"conflict\":true}", "{\"error\":\"同名文件已存在，请选择替换或跳过\",\"conflict\":true}") :
+                       code == 404 ? VI("{\"error\":\"Không tìm thấy sách\"}", "{\"error\":\"图书不存在\"}") :
+                       code == 500 ? VI("{\"error\":\"Thao tác thất bại, vui lòng thử lại\"}", "{\"error\":\"操作失败，请重试\"}") : VI("{\"error\":\"Tên tệp, định dạng hoặc yêu cầu không hợp lệ\"}", "{\"error\":\"文件名、格式或请求无效\"}");
     // 同名文件或无效请求不代表无线服务损坏，保持网页可继续上传。
     // A conflict or malformed request must not turn a healthy radio service into an error page.
     set_error(code >= 500 || code == 408 ? (code == 408 ? ESP_ERR_TIMEOUT : ESP_FAIL) : ESP_OK);
@@ -1354,24 +1361,24 @@ static int receive_body(void *ctx, char *buf, size_t n) { return httpd_req_recv(
 
 static esp_err_t wifi_handler(httpd_req_t *req) {
     if (!provisioning_request(req))
-        return wifi_response(req, "403 Forbidden", "{\"error\":\"请在设备热点页面配置网络\"}");
+        return wifi_response(req, "403 Forbidden", VI("{\"error\":\"Hãy cấu hình Wi-Fi từ trang Hotspot của máy\"}", "{\"error\":\"请在设备热点页面配置网络\"}"));
     if (req->method == HTTP_DELETE) {
-        if (req->content_len) return wifi_response(req, "400 Bad Request", "{\"error\":\"遗忘请求不应包含正文\"}");
+        if (req->content_len) return wifi_response(req, "400 Bad Request", VI("{\"error\":\"Yêu cầu quên mạng không hợp lệ\"}", "{\"error\":\"遗忘请求不应包含正文\"}"));
         esp_err_t err = read_pico_transfer_forget_wifi();
         return wifi_response(req, err == ESP_OK ? "200 OK" : "500 Internal Server Error",
-            err == ESP_OK ? "{\"ok\":true}" : "{\"error\":\"无法遗忘网络，请重试\"}");
+            err == ESP_OK ? "{\"ok\":true}" : VI("{\"error\":\"Không thể quên mạng Wi-Fi, thử lại\"}", "{\"error\":\"无法遗忘网络，请重试\"}"));
     }
     if (!req->content_len || req->content_len > 256)
-        return wifi_response(req, "400 Bad Request", "{\"error\":\"网络配置正文长度无效\"}");
+        return wifi_response(req, "400 Bad Request", VI("{\"error\":\"Độ dài dữ liệu cấu hình mạng không hợp lệ\"}", "{\"error\":\"网络配置正文长度无效\"}"));
     char body[257] = {0};
     if (!receive_credentials_body(body, req->content_len, receive_body, receive_stopped, receive_now, req)) {
         clear_secret(body, sizeof(body));
-        return wifi_response(req, "408 Request Timeout", "{\"error\":\"接收配置超时，请重试\"}");
+        return wifi_response(req, "408 Request Timeout", VI("{\"error\":\"Quá thời gian nhận cấu hình, thử lại\"}", "{\"error\":\"接收配置超时，请重试\"}"));
     }
     transfer_credentials_t next;
     bool valid = parse_credentials(body, req->content_len, &next);
     clear_secret(body, sizeof(body));
-    if (!valid) return wifi_response(req, "400 Bad Request", "{\"error\":\"SSID须为1至32字节；密码留空，或8至63个ASCII字符、64位十六进制密钥\"}");
+    if (!valid) return wifi_response(req, "400 Bad Request", VI("{\"error\":\"SSID từ 1-32 byte; mật khẩu trống hoặc 8-63 ký tự ASCII / 64 hex\"}", "{\"error\":\"SSID须为1至32字节；密码留空，或8至63个ASCII字符、64位十六进制密钥\"}"));
     esp_err_t err = ESP_ERR_INVALID_STATE;
     if (claim_config()) {
         err = store_credentials(&next);
@@ -1383,7 +1390,7 @@ static esp_err_t wifi_handler(httpd_req_t *req) {
     }
     clear_secret(&next, sizeof(next));
     return wifi_response(req, err == ESP_OK ? "200 OK" : "500 Internal Server Error",
-        err == ESP_OK ? "{\"ok\":true}" : "{\"error\":\"保存网络失败，原配置未主动清除，请重试\"}");
+        err == ESP_OK ? "{\"ok\":true}" : VI("{\"error\":\"Lưu Wi-Fi thất bại, cấu hình cũ vẫn giữ nguyên\"}", "{\"error\":\"保存网络失败，原配置未主动清除，请重试\"}"));
 }
 
 static int receive_http(void *ctx, char *buf, size_t n) {
@@ -1432,13 +1439,13 @@ static esp_err_t file_response(httpd_req_t *req, file_result_t result, bool dele
         cJSON_AddBoolToObject(json, "ok", !result.progress_cleanup_failed);
         if (result.progress_cleanup_failed) {
             cJSON_AddBoolToObject(json, "progress_cleanup_failed", true);
-            cJSON_AddStringToObject(json, "error", deletion ? "文件已删除，但阅读进度清理失败；请重试清理进度" :
-                "文件已保存，但旧阅读进度清理失败；请重试清理进度");
+            cJSON_AddStringToObject(json, "error", deletion ? VI("Đã xoá tệp nhưng chưa dọn tiến độ đọc, hãy thử lại", "文件已删除，但阅读进度清理失败；请重试清理进度") :
+                VI("Đã lưu tệp nhưng chưa dọn tiến độ cũ, hãy thử lại", "文件已保存，但旧阅读进度清理失败；请重试清理进度"));
             httpd_resp_set_status(req, "500 Internal Server Error");
         }
         if (result.storage_cleanup_failed) {
             cJSON_AddBoolToObject(json, "storage_cleanup_failed", true);
-            cJSON_AddStringToObject(json, "warning", "新书已保存，旧书备份清理失败；备份已保留，请勿重复上传");
+            cJSON_AddStringToObject(json, "warning", VI("Đã lưu sách mới nhưng chưa xoá bản sao lưu cũ", "新书已保存，旧书备份清理失败；备份已保留，请勿重复上传"));
             ESP_LOGW("transfer", "committed with retained backup");
         }
         return send_json(req, json);
@@ -1450,7 +1457,7 @@ static esp_err_t file_response(httpd_req_t *req, file_result_t result, bool dele
 }
 
 static esp_err_t books_handler(httpd_req_t *req) {
-    if (!management_request(req)) return wifi_response(req, "403 Forbidden", "{\"error\":\"请从设备显示的地址打开管理页面\"}");
+    if (!management_request(req)) return wifi_response(req, "403 Forbidden", VI("{\"error\":\"Hãy mở đúng địa chỉ IP hiển thị trên máy đọc sách\"}", "{\"error\":\"请从设备显示的地址打开管理页面\"}"));
     char query[1024] = {0}, encoded[766], name[256] = {0}, path[448];
     if (httpd_req_get_url_query_len(req) && httpd_req_get_url_query_str(req, query, sizeof(query)) != ESP_OK) return respond_error(req, 400);
     esp_err_t name_err = httpd_query_key_value(query, "name", encoded, sizeof(encoded));
@@ -1462,12 +1469,12 @@ static esp_err_t books_handler(httpd_req_t *req) {
         cJSON *json = cJSON_CreateObject();
         if (!json) return ESP_ERR_NO_MEM;
         cJSON_AddStringToObject(json, "root", s_root);
-        cJSON_AddStringToObject(json, "root_label", s_cfg.is_flash ? "内置存储" : "TF 卡");
+        cJSON_AddStringToObject(json, "root_label", s_cfg.is_flash ? VI("Bộ nhớ trong", "内置存储") : VI("Thẻ nhớ TF", "TF 卡"));
         if (named) {
             struct stat st;
             if (stat(path, &st)) {
                 int result = errno == ENOENT ? 404 : 507; cJSON_Delete(json);
-                if (result == 404) return wifi_response(req, "404 Not Found", "{\"error\":\"图书不存在\"}");
+                if (result == 404) return wifi_response(req, "404 Not Found", VI("{\"error\":\"Không tìm thấy sách\"}", "{\"error\":\"图书不存在\"}"));
                 return respond_error(req, result);
             }
             if (!S_ISREG(st.st_mode)) { cJSON_Delete(json); return respond_error(req, 400); }
@@ -1507,7 +1514,7 @@ static esp_err_t books_handler(httpd_req_t *req) {
     portENTER_CRITICAL(&s_lock);
     bool accepted = admission_begin(s_stopping, &s_upload_active);
     portEXIT_CRITICAL(&s_lock);
-    if (!accepted) return wifi_response(req, "409 Conflict", "{\"error\":\"正在上传或切换网络，请稍后重试\"}");
+    if (!accepted) return wifi_response(req, "409 Conflict", VI("{\"error\":\"Đang tải tệp hoặc đổi mạng, thử lại sau\"}", "{\"error\":\"正在上传或切换网络，请稍后重试\"}"));
     file_result_t result = retry ? (file_result_t){.status = !s_cfg.file_changed_cb || s_cfg.file_changed_cb(path) == ESP_OK ? 200 : 500} :
         delete_managed(path, s_cfg.file_changed_cb);
     portENTER_CRITICAL(&s_lock);
@@ -1544,15 +1551,15 @@ static esp_err_t signature_handler(httpd_req_t *req) {
     char text[96] = {0};
     if (req->method == HTTP_POST && (req->content_len > 95 ||
         !recv_small_body(req, text, sizeof(text)) || !transfer_signature_valid(text, req->content_len)))
-        return wifi_response(req, "400 Bad Request", "{\"error\":\"签名最多95字节，不能含换行或控制字符\"}");
+        return wifi_response(req, "400 Bad Request", VI("{\"error\":\"Chữ ký tối đa 95 byte, không chứa xuống dòng\"}", "{\"error\":\"签名最多95字节，不能含换行或控制字符\"}"));
     portENTER_CRITICAL(&s_lock);
     bool accepted = admission_begin(s_stopping, &s_upload_active);
     portEXIT_CRITICAL(&s_lock);
-    if (!accepted) return wifi_response(req, "409 Conflict", "{\"error\":\"正在传输，请完成后再设置签名\"}");
+    if (!accepted) return wifi_response(req, "409 Conflict", VI("{\"error\":\"Đang truyền tệp, chờ xong rồi đổi chữ ký\"}", "{\"error\":\"正在传输，请完成后再设置签名\"}"));
     esp_err_t err = req->method == HTTP_POST ? s_cfg.signature_set_cb(text) :
                    s_cfg.signature_get_cb(text, sizeof(text)) ? ESP_OK : ESP_FAIL;
     portENTER_CRITICAL(&s_lock); s_upload_active = false; portEXIT_CRITICAL(&s_lock);
-    if (err != ESP_OK) return wifi_response(req, "500 Internal Server Error", "{\"error\":\"签名保存或读取失败，请重试\"}");
+    if (err != ESP_OK) return wifi_response(req, "500 Internal Server Error", VI("{\"error\":\"Lưu hoặc đọc chữ ký thất bại, thử lại\"}", "{\"error\":\"签名保存或读取失败，请重试\"}"));
     cJSON *json = cJSON_CreateObject();
     if (!json) return ESP_ERR_NO_MEM;
     cJSON_AddStringToObject(json, "signature", text);
@@ -1576,7 +1583,7 @@ static esp_err_t clock_handler(httpd_req_t *req) {
     return wifi_response(req, "200 OK", "{\"ok\":true}");
 }
 static esp_err_t titles_handler(httpd_req_t *req) {
-    if (!management_request(req)) return wifi_response(req, "403 Forbidden", "{\"error\":\"请从设备显示的地址打开管理页面\"}");
+    if (!management_request(req)) return wifi_response(req, "403 Forbidden", VI("{\"error\":\"Hãy mở đúng địa chỉ IP hiển thị trên máy đọc sách\"}", "{\"error\":\"请从设备显示的地址打开管理页面\"}"));
     if (!s_cfg.title_get_cb || !s_cfg.title_set_cb) return respond_error(req, 503);
     char query[1024] = {0}, choice[16] = {0}, encoded[766], name[256] = {0};
     if (httpd_req_get_url_query_str(req, query, sizeof(query)) != ESP_OK ||
@@ -1642,7 +1649,7 @@ static esp_err_t titles_handler(httpd_req_t *req) {
 }
 
 static esp_err_t upload_handler(httpd_req_t *req) {
-    if (!management_request(req)) return wifi_response(req, "403 Forbidden", "{\"error\":\"请从设备显示的地址打开管理页面\"}");
+    if (!management_request(req)) return wifi_response(req, "403 Forbidden", VI("{\"error\":\"Hãy mở đúng địa chỉ IP hiển thị trên máy đọc sách\"}", "{\"error\":\"请从设备显示的地址打开管理页面\"}"));
     char query[512], encoded[361], name[121], path[288], part[296], replace[8];
     if (httpd_req_get_url_query_str(req, query, sizeof(query)) != ESP_OK ||
         httpd_query_key_value(query, "name", encoded, sizeof(encoded)) != ESP_OK || !decode_name(encoded, name))
@@ -1654,7 +1661,7 @@ static esp_err_t upload_handler(httpd_req_t *req) {
     portENTER_CRITICAL(&s_lock);
     if (!admission_begin(s_stopping, &s_upload_active)) {
         portEXIT_CRITICAL(&s_lock);
-        return wifi_response(req, "503 Service Unavailable", "{\"error\":\"网络正在切换，请连接后重试\"}");
+        return wifi_response(req, "503 Service Unavailable", VI("{\"error\":\"Mạng đang chuyển đổi, kết nối xong rồi thử lại\"}", "{\"error\":\"网络正在切换，请连接后重试\"}"));
     }
     s_status.state = READ_PICO_TRANSFER_UPLOADING; s_status.last_error = ESP_OK;
     memcpy(s_status.cur_name, name, strlen(name) + 1);
@@ -1674,8 +1681,8 @@ static esp_err_t upload_handler(httpd_req_t *req) {
 }
 
 static esp_err_t media_upload_handler(httpd_req_t *req, const char *root, unsigned kind, size_t limit) {
-    if (!management_request(req)) return wifi_response(req, "403 Forbidden", "{\"error\":\"请从设备显示的地址打开管理页面\"}");
-    if (s_cfg.is_flash) return wifi_response(req, "400 Bad Request", "{\"error\":\"请插入 TF 卡后重试\"}");
+    if (!management_request(req)) return wifi_response(req, "403 Forbidden", VI("{\"error\":\"Hãy mở đúng địa chỉ IP hiển thị trên máy đọc sách\"}", "{\"error\":\"请从设备显示的地址打开管理页面\"}"));
+    if (s_cfg.is_flash) return wifi_response(req, "400 Bad Request", VI("{\"error\":\"Vui lòng lắp thẻ nhớ TF rồi thử lại\"}", "{\"error\":\"请插入 TF 卡后重试\"}"));
 #if KIIKO_BOARD_METALIO47
     char query[896], encoded[768], name[121], path[320], part[328], replace[8];
     size_t name_cap=strlen(root)+1<160?160-strlen(root)-1:0;
@@ -1698,11 +1705,11 @@ static esp_err_t media_upload_handler(httpd_req_t *req, const char *root, unsign
     char wallpaper[8] = {0};
     bool set_wallpaper = kind == 1 && httpd_query_key_value(query, "wallpaper", wallpaper, sizeof(wallpaper)) == ESP_OK && !strcmp(wallpaper, "1");
     if (set_wallpaper && !s_cfg.wallpaper_set_cb)
-        return wifi_response(req, "503 Service Unavailable", "{\"error\":\"锁屏壁纸设置不可用\"}");
+        return wifi_response(req, "503 Service Unavailable", VI("{\"error\":\"Cài ảnh nền khóa máy tạm không khả dụng\"}", "{\"error\":\"锁屏壁纸设置不可用\"}"));
     portENTER_CRITICAL(&s_lock);
     if (!admission_begin(s_stopping, &s_upload_active)) {
         portEXIT_CRITICAL(&s_lock);
-        return wifi_response(req, "503 Service Unavailable", "{\"error\":\"网络正在切换，请稍后重试\"}");
+        return wifi_response(req, "503 Service Unavailable", VI("{\"error\":\"Mạng đang chuyển đổi, thử lại sau\"}", "{\"error\":\"网络正在切换，请稍后重试\"}"));
     }
     s_status.state = READ_PICO_TRANSFER_UPLOADING; s_status.last_error = ESP_OK;
     memcpy(s_status.cur_name, name, strlen(name) + 1);
@@ -1717,7 +1724,7 @@ static esp_err_t media_upload_handler(httpd_req_t *req, const char *root, unsign
     if (result.changed) { s_status.done_count++; s_status.changed_count++; }
     portEXIT_CRITICAL(&s_lock);
     if (wallpaper_failed)
-        return wifi_response(req, "500 Internal Server Error", "{\"error\":\"图片已上传，但设置锁屏壁纸失败\"}");
+        return wifi_response(req, "500 Internal Server Error", VI("{\"error\":\"Đã tải ảnh lên nhưng cài làm ảnh nền bị lỗi\"}", "{\"error\":\"图片已上传，但设置锁屏壁纸失败\"}"));
     return file_response(req, result, false, path);
 }
 
@@ -1730,8 +1737,8 @@ static esp_err_t font_upload_handler(httpd_req_t *req) {
 }
 
 static esp_err_t file_upload_handler(httpd_req_t *req) {
-    if (!management_request(req)) return wifi_response(req, "403 Forbidden", "{\"error\":\"请从设备显示的地址打开\"}");
-    if (s_cfg.is_flash) return wifi_response(req, "400 Bad Request", "{\"error\":\"请插入 TF 卡后重试\"}");
+    if (!management_request(req)) return wifi_response(req, "403 Forbidden", VI("{\"error\":\"Hãy mở đúng địa chỉ hiển thị trên máy\"}", "{\"error\":\"请从设备显示的地址打开\"}"));
+    if (s_cfg.is_flash) return wifi_response(req, "400 Bad Request", VI("{\"error\":\"Vui lòng lắp thẻ nhớ TF rồi thử lại\"}", "{\"error\":\"请插入 TF 卡后重试\"}"));
     char query[800], encoded[720], relative[240], replace[8], path[256];
     if (httpd_req_get_url_query_str(req, query, sizeof(query)) != ESP_OK ||
         httpd_query_key_value(query, "path", encoded, sizeof(encoded)) != ESP_OK ||
@@ -1742,7 +1749,7 @@ static esp_err_t file_upload_handler(httpd_req_t *req) {
     portENTER_CRITICAL(&s_lock);
     if (!admission_begin(s_stopping, &s_upload_active)) {
         portEXIT_CRITICAL(&s_lock);
-        return wifi_response(req, "503 Service Unavailable", "{\"error\":\"网络正在切换，请稍后重试\"}");
+        return wifi_response(req, "503 Service Unavailable", VI("{\"error\":\"Mạng đang chuyển đổi, thử lại sau\"}", "{\"error\":\"网络正在切换，请稍后重试\"}"));
     }
     s_status.state = READ_PICO_TRANSFER_UPLOADING; s_status.last_error = ESP_OK;
     snprintf(s_status.cur_name, sizeof(s_status.cur_name), "%s", name);
@@ -1767,31 +1774,31 @@ static esp_err_t files_error(httpd_req_t *req, const char *status, const char *m
 typedef struct { char name[241]; uint64_t size; bool directory; } transfer_file_entry_t;
 
 static esp_err_t files_list_handler(httpd_req_t *req) {
-    if (!management_request(req)) return files_error(req, "403 Forbidden", "{\"error\":\"请从设备显示的地址打开\"}");
-    if (s_cfg.is_flash) return files_error(req, "400 Bad Request", "{\"error\":\"TF 卡尚未就绪\"}");
+    if (!management_request(req)) return files_error(req, "403 Forbidden", VI("{\"error\":\"Hãy mở đúng địa chỉ hiển thị trên máy\"}", "{\"error\":\"请从设备显示的地址打开\"}"));
+    if (s_cfg.is_flash) return files_error(req, "400 Bad Request", VI("{\"error\":\"Thẻ nhớ TF chưa sẵn sàng\"}", "{\"error\":\"TF 卡尚未就绪\"}"));
     char query[800] = {0}, encoded[720] = {0}, relative[240] = {0}, path[256];
     if (httpd_req_get_url_query_len(req) && httpd_req_get_url_query_str(req, query, sizeof(query)) != ESP_OK)
-        return files_error(req, "400 Bad Request", "{\"error\":\"目录地址过长\"}");
+        return files_error(req, "400 Bad Request", VI("{\"error\":\"Đường dẫn thư mục quá dài\"}", "{\"error\":\"目录地址过长\"}"));
     esp_err_t path_result = httpd_query_key_value(query, "path", encoded, sizeof(encoded));
     if (path_result != ESP_OK && path_result != ESP_ERR_NOT_FOUND)
-        return files_error(req, "400 Bad Request", "{\"error\":\"目录地址无效\"}");
+        return files_error(req, "400 Bad Request", VI("{\"error\":\"Đường dẫn thư mục không hợp lệ\"}", "{\"error\":\"目录地址无效\"}"));
     if (path_result == ESP_OK && !sd_decode_relative(encoded, relative, true))
-        return files_error(req, "400 Bad Request", "{\"error\":\"目录地址无效\"}");
+        return files_error(req, "400 Bad Request", VI("{\"error\":\"Đường dẫn thư mục không hợp lệ\"}", "{\"error\":\"目录地址无效\"}"));
     if (!sd_absolute(relative, path, sizeof(path)))
-        return files_error(req, "400 Bad Request", "{\"error\":\"目录地址过长\"}");
+        return files_error(req, "400 Bad Request", VI("{\"error\":\"Đường dẫn thư mục quá dài\"}", "{\"error\":\"目录地址过长\"}"));
     char page_text[12] = {0};
     size_t page = 0;
     if (httpd_query_key_value(query, "page", page_text, sizeof(page_text)) == ESP_OK) {
         char *end = NULL;
         unsigned long value = strtoul(page_text, &end, 10);
         if (!page_text[0] || *end || value > 100000)
-            return files_error(req, "400 Bad Request", "{\"error\":\"页码无效\"}");
+            return files_error(req, "400 Bad Request", VI("{\"error\":\"Số trang không hợp lệ\"}", "{\"error\":\"页码无效\"}"));
         page = value;
     }
     DIR *dir = opendir(path);
-    if (!dir) return files_error(req, "404 Not Found", "{\"error\":\"目录不存在或无法读取\"}");
+    if (!dir) return files_error(req, "404 Not Found", VI("{\"error\":\"Thư mục không tồn tại hoặc không đọc được\"}", "{\"error\":\"目录不存在或无法读取\"}"));
     transfer_file_entry_t *items = heap_caps_calloc(TRANSFER_FILE_PAGE_SIZE, sizeof(*items), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    if (!items) { closedir(dir); return files_error(req, "500 Internal Server Error", "{\"error\":\"内存不足\"}"); }
+    if (!items) { closedir(dir); return files_error(req, "500 Internal Server Error", VI("{\"error\":\"Không đủ bộ nhớ\"}", "{\"error\":\"内存不足\"}")); }
     size_t total = 0, count = 0;
     for (int pass = 0; pass < 2; ++pass) {
         rewinddir(dir);
@@ -2006,12 +2013,12 @@ static void sync_upload_root_after_edit(const char *action, const char *source, 
 }
 
 static esp_err_t files_mutation_handler(httpd_req_t *req) {
-    if (!management_request(req)) return files_error(req, "403 Forbidden", "{\"error\":\"请从设备显示的地址打开\"}");
-    if (s_cfg.is_flash) return files_error(req, "400 Bad Request", "{\"error\":\"TF 卡尚未就绪\"}");
+    if (!management_request(req)) return files_error(req, "403 Forbidden", VI("{\"error\":\"Hãy mở đúng địa chỉ hiển thị trên máy\"}", "{\"error\":\"请从设备显示的地址打开\"}"));
+    if (s_cfg.is_flash) return files_error(req, "400 Bad Request", VI("{\"error\":\"Thẻ nhớ TF chưa sẵn sàng\"}", "{\"error\":\"TF 卡尚未就绪\"}"));
     char body[800] = {0};
     if (!req->content_len || !recv_small_body(req, body, sizeof(body)) ||
         strstr(body, "\\u0000") || !flat_file_request(body))
-        return files_error(req, "400 Bad Request", "{\"error\":\"操作参数无效\"}");
+        return files_error(req, "400 Bad Request", VI("{\"error\":\"Tham số thao tác không hợp lệ\"}", "{\"error\":\"操作参数无效\"}"));
     cJSON *json = cJSON_Parse(body);
     const cJSON *action = json ? cJSON_GetObjectItemCaseSensitive(json, "action") : NULL;
     const cJSON *from = json ? cJSON_GetObjectItemCaseSensitive(json, "path") : NULL;
@@ -2021,21 +2028,21 @@ static esp_err_t files_mutation_handler(httpd_req_t *req) {
         (!strcmp(action->valuestring, "delete") ? false :
          (!cJSON_IsString(to) || !sd_relative_valid(to->valuestring, false)))) {
         cJSON_Delete(json);
-        return files_error(req, "400 Bad Request", "{\"error\":\"文件路径无效\"}");
+        return files_error(req, "400 Bad Request", VI("{\"error\":\"Đường dẫn tệp không hợp lệ\"}", "{\"error\":\"文件路径无效\"}"));
     }
     char source[256], target[256] = {0};
     bool has_target = strcmp(action->valuestring, "delete") != 0;
     if (!sd_absolute(from->valuestring, source, sizeof(source)) ||
         (has_target && !sd_absolute(to->valuestring, target, sizeof(target)))) {
         cJSON_Delete(json);
-        return files_error(req, "400 Bad Request", "{\"error\":\"文件路径过长\"}");
+        return files_error(req, "400 Bad Request", VI("{\"error\":\"Đường dẫn tệp quá dài\"}", "{\"error\":\"文件路径过长\"}"));
     }
     bool accepted;
     portENTER_CRITICAL(&s_lock);
     accepted = admission_begin(s_stopping, &s_upload_active);
     if (accepted) s_status.state = READ_PICO_TRANSFER_UPLOADING;
     portEXIT_CRITICAL(&s_lock);
-    if (!accepted) { cJSON_Delete(json); return files_error(req, "503 Service Unavailable", "{\"error\":\"设备正忙，请稍后重试\"}"); }
+    if (!accepted) { cJSON_Delete(json); return files_error(req, "503 Service Unavailable", VI("{\"error\":\"Thiết bị đang bận, thử lại sau\"}", "{\"error\":\"设备正忙，请稍后重试\"}")); }
     int status = 400;
     bool may_have_changed = false;
     struct stat st;
@@ -2092,10 +2099,10 @@ static esp_err_t files_mutation_handler(httpd_req_t *req) {
     set_error(ESP_OK);
     cJSON_Delete(json);
     if (status == 200) return files_error(req, "200 OK", "{\"ok\":true}");
-    if (status == 404) return files_error(req, "404 Not Found", "{\"error\":\"文件或目录不存在\"}");
-    if (status == 409) return files_error(req, "409 Conflict", "{\"error\":\"目标文件已存在\"}");
-    if (status == 507) return files_error(req, "507 Insufficient Storage", "{\"error\":\"TF 卡空间不足或读写失败\"}");
-    return files_error(req, "400 Bad Request", "{\"error\":\"当前操作不支持该文件\"}");
+    if (status == 404) return files_error(req, "404 Not Found", VI("{\"error\":\"Tệp hoặc thư mục không tồn tại\"}", "{\"error\":\"文件或目录不存在\"}"));
+    if (status == 409) return files_error(req, "409 Conflict", VI("{\"error\":\"Tệp đích đã tồn tại\"}", "{\"error\":\"目标文件已存在\"}"));
+    if (status == 507) return files_error(req, "507 Insufficient Storage", VI("{\"error\":\"Thẻ TF đầy hoặc lỗi đọc/ghi\"}", "{\"error\":\"TF 卡空间不足或读写失败\"}"));
+    return files_error(req, "400 Bad Request", VI("{\"error\":\"Không hỗ trợ thao tác này với tệp đã chọn\"}", "{\"error\":\"当前操作不支持该文件\"}"));
 }
 
 /* ---- 生命周期 / Lifecycle ---- */
@@ -2894,12 +2901,12 @@ static esp_err_t respond_error(httpd_req_t *req, int code) {
     const char *status = code == 413 ? "413 Content Too Large" : code == 507 ? "507 Insufficient Storage" :
                          code == 408 ? "408 Request Timeout" : code == 409 ? "409 Conflict" :
                          code == 404 ? "404 Not Found" : code == 500 ? "500 Internal Server Error" : "400 Bad Request";
-    const char *body = code == 413 ? "{\"error\":\"文件超过单文件上限\"}" :
-                       code == 507 ? "{\"error\":\"存储空间不足或写入失败\"}" :
-                       code == 408 ? "{\"error\":\"连接中断或接收超时，请重试\"}" :
-                       code == 409 ? "{\"error\":\"同名文件已存在，请选择替换或跳过\",\"conflict\":true}" :
-                       code == 404 ? "{\"error\":\"图书不存在\"}" :
-                       code == 500 ? "{\"error\":\"操作失败，请重试\"}" : "{\"error\":\"文件名、格式或请求无效\"}";
+    const char *body = code == 413 ? VI("{\"error\":\"Tệp vượt quá giới hạn dung lượng cho phép\"}", "{\"error\":\"文件超过单文件上限\"}") :
+                       code == 507 ? VI("{\"error\":\"Không đủ dung lượng lưu trữ hoặc ghi lỗi\"}", "{\"error\":\"存储空间不足或写入失败\"}") :
+                       code == 408 ? VI("{\"error\":\"Mất kết nối hoặc quá thời gian nhận, thử lại\"}", "{\"error\":\"连接中断或接收超时，请重试\"}") :
+                       code == 409 ? VI("{\"error\":\"Tệp trùng tên đã tồn tại, chọn ghi đè hoặc bỏ qua\",\"conflict\":true}", "{\"error\":\"同名文件已存在，请选择替换或跳过\",\"conflict\":true}") :
+                       code == 404 ? VI("{\"error\":\"Không tìm thấy sách\"}", "{\"error\":\"图书不存在\"}") :
+                       code == 500 ? VI("{\"error\":\"Thao tác thất bại, vui lòng thử lại\"}", "{\"error\":\"操作失败，请重试\"}") : VI("{\"error\":\"Tên tệp, định dạng hoặc yêu cầu không hợp lệ\"}", "{\"error\":\"文件名、格式或请求无效\"}");
     // 同名文件或无效请求不代表无线服务损坏，保持网页可继续上传。
     // A conflict or malformed request must not turn a healthy radio service into an error page.
     set_error(code >= 500 || code == 408 ? (code == 408 ? ESP_ERR_TIMEOUT : ESP_FAIL) : ESP_OK);
@@ -2983,24 +2990,24 @@ static int receive_body(void *ctx, char *buf, size_t n) { return httpd_req_recv(
 
 static esp_err_t wifi_handler(httpd_req_t *req) {
     if (!provisioning_request(req))
-        return wifi_response(req, "403 Forbidden", "{\"error\":\"请在设备热点页面配置网络\"}");
+        return wifi_response(req, "403 Forbidden", VI("{\"error\":\"Hãy cấu hình Wi-Fi từ trang Hotspot của máy\"}", "{\"error\":\"请在设备热点页面配置网络\"}"));
     if (req->method == HTTP_DELETE) {
-        if (req->content_len) return wifi_response(req, "400 Bad Request", "{\"error\":\"遗忘请求不应包含正文\"}");
+        if (req->content_len) return wifi_response(req, "400 Bad Request", VI("{\"error\":\"Yêu cầu quên mạng không hợp lệ\"}", "{\"error\":\"遗忘请求不应包含正文\"}"));
         esp_err_t err = read_pico_transfer_forget_wifi();
         return wifi_response(req, err == ESP_OK ? "200 OK" : "500 Internal Server Error",
-            err == ESP_OK ? "{\"ok\":true}" : "{\"error\":\"无法遗忘网络，请重试\"}");
+            err == ESP_OK ? "{\"ok\":true}" : VI("{\"error\":\"Không thể quên mạng Wi-Fi, thử lại\"}", "{\"error\":\"无法遗忘网络，请重试\"}"));
     }
     if (!req->content_len || req->content_len > 256)
-        return wifi_response(req, "400 Bad Request", "{\"error\":\"网络配置正文长度无效\"}");
+        return wifi_response(req, "400 Bad Request", VI("{\"error\":\"Độ dài dữ liệu cấu hình mạng không hợp lệ\"}", "{\"error\":\"网络配置正文长度无效\"}"));
     char body[257] = {0};
     if (!receive_credentials_body(body, req->content_len, receive_body, receive_stopped, receive_now, req)) {
         clear_secret(body, sizeof(body));
-        return wifi_response(req, "408 Request Timeout", "{\"error\":\"接收配置超时，请重试\"}");
+        return wifi_response(req, "408 Request Timeout", VI("{\"error\":\"Quá thời gian nhận cấu hình, thử lại\"}", "{\"error\":\"接收配置超时，请重试\"}"));
     }
     transfer_credentials_t next;
     bool valid = parse_credentials(body, req->content_len, &next);
     clear_secret(body, sizeof(body));
-    if (!valid) return wifi_response(req, "400 Bad Request", "{\"error\":\"SSID须为1至32字节；密码留空，或8至63个ASCII字符、64位十六进制密钥\"}");
+    if (!valid) return wifi_response(req, "400 Bad Request", VI("{\"error\":\"SSID từ 1-32 byte; mật khẩu trống hoặc 8-63 ký tự ASCII / 64 hex\"}", "{\"error\":\"SSID须为1至32字节；密码留空，或8至63个ASCII字符、64位十六进制密钥\"}"));
     esp_err_t err = ESP_ERR_INVALID_STATE;
     if (claim_config()) {
         err = store_credentials(&next);
@@ -3012,7 +3019,7 @@ static esp_err_t wifi_handler(httpd_req_t *req) {
     }
     clear_secret(&next, sizeof(next));
     return wifi_response(req, err == ESP_OK ? "200 OK" : "500 Internal Server Error",
-        err == ESP_OK ? "{\"ok\":true}" : "{\"error\":\"保存网络失败，原配置未主动清除，请重试\"}");
+        err == ESP_OK ? "{\"ok\":true}" : VI("{\"error\":\"Lưu Wi-Fi thất bại, cấu hình cũ vẫn giữ nguyên\"}", "{\"error\":\"保存网络失败，原配置未主动清除，请重试\"}"));
 }
 
 static int receive_http(void *ctx, char *buf, size_t n) {
@@ -3061,13 +3068,13 @@ static esp_err_t file_response(httpd_req_t *req, file_result_t result, bool dele
         cJSON_AddBoolToObject(json, "ok", !result.progress_cleanup_failed);
         if (result.progress_cleanup_failed) {
             cJSON_AddBoolToObject(json, "progress_cleanup_failed", true);
-            cJSON_AddStringToObject(json, "error", deletion ? "文件已删除，但阅读进度清理失败；请重试清理进度" :
-                "文件已保存，但旧阅读进度清理失败；请重试清理进度");
+            cJSON_AddStringToObject(json, "error", deletion ? VI("Đã xoá tệp nhưng chưa dọn tiến độ đọc, hãy thử lại", "文件已删除，但阅读进度清理失败；请重试清理进度") :
+                VI("Đã lưu tệp nhưng chưa dọn tiến độ cũ, hãy thử lại", "文件已保存，但旧阅读进度清理失败；请重试清理进度"));
             httpd_resp_set_status(req, "500 Internal Server Error");
         }
         if (result.storage_cleanup_failed) {
             cJSON_AddBoolToObject(json, "storage_cleanup_failed", true);
-            cJSON_AddStringToObject(json, "warning", "新书已保存，旧书备份清理失败；备份已保留，请勿重复上传");
+            cJSON_AddStringToObject(json, "warning", VI("Đã lưu sách mới nhưng chưa xoá bản sao lưu cũ", "新书已保存，旧书备份清理失败；备份已保留，请勿重复上传"));
             ESP_LOGW("transfer", "committed with retained backup");
         }
         return send_json(req, json);
@@ -3079,7 +3086,7 @@ static esp_err_t file_response(httpd_req_t *req, file_result_t result, bool dele
 }
 
 static esp_err_t books_handler(httpd_req_t *req) {
-    if (!management_request(req)) return wifi_response(req, "403 Forbidden", "{\"error\":\"请从设备显示的地址打开管理页面\"}");
+    if (!management_request(req)) return wifi_response(req, "403 Forbidden", VI("{\"error\":\"Hãy mở đúng địa chỉ IP hiển thị trên máy đọc sách\"}", "{\"error\":\"请从设备显示的地址打开管理页面\"}"));
     char query[1024] = {0}, encoded[766], name[256] = {0}, path[448];
     if (httpd_req_get_url_query_len(req) && httpd_req_get_url_query_str(req, query, sizeof(query)) != ESP_OK) return respond_error(req, 400);
     esp_err_t name_err = httpd_query_key_value(query, "name", encoded, sizeof(encoded));
@@ -3091,12 +3098,12 @@ static esp_err_t books_handler(httpd_req_t *req) {
         cJSON *json = cJSON_CreateObject();
         if (!json) return ESP_ERR_NO_MEM;
         cJSON_AddStringToObject(json, "root", s_root);
-        cJSON_AddStringToObject(json, "root_label", s_cfg.is_flash ? "内置存储" : "TF 卡");
+        cJSON_AddStringToObject(json, "root_label", s_cfg.is_flash ? VI("Bộ nhớ trong", "内置存储") : VI("Thẻ nhớ TF", "TF 卡"));
         if (named) {
             struct stat st;
             if (stat(path, &st)) {
                 int result = errno == ENOENT ? 404 : 507; cJSON_Delete(json);
-                if (result == 404) return wifi_response(req, "404 Not Found", "{\"error\":\"图书不存在\"}");
+                if (result == 404) return wifi_response(req, "404 Not Found", VI("{\"error\":\"Không tìm thấy sách\"}", "{\"error\":\"图书不存在\"}"));
                 return respond_error(req, result);
             }
             if (!S_ISREG(st.st_mode)) { cJSON_Delete(json); return respond_error(req, 400); }
@@ -3136,7 +3143,7 @@ static esp_err_t books_handler(httpd_req_t *req) {
     portENTER_CRITICAL(&s_lock);
     bool accepted = admission_begin(s_stopping, &s_upload_active);
     portEXIT_CRITICAL(&s_lock);
-    if (!accepted) return wifi_response(req, "409 Conflict", "{\"error\":\"正在上传或切换网络，请稍后重试\"}");
+    if (!accepted) return wifi_response(req, "409 Conflict", VI("{\"error\":\"Đang tải tệp hoặc đổi mạng, thử lại sau\"}", "{\"error\":\"正在上传或切换网络，请稍后重试\"}"));
     file_result_t result = retry ? (file_result_t){.status = !s_cfg.file_changed_cb || s_cfg.file_changed_cb(path) == ESP_OK ? 200 : 500} :
         delete_managed(path, s_cfg.file_changed_cb);
     portENTER_CRITICAL(&s_lock);
@@ -3173,15 +3180,15 @@ static esp_err_t signature_handler(httpd_req_t *req) {
     char text[96] = {0};
     if (req->method == HTTP_POST && (req->content_len > 95 ||
         !recv_small_body(req, text, sizeof(text)) || !transfer_signature_valid(text, req->content_len)))
-        return wifi_response(req, "400 Bad Request", "{\"error\":\"签名最多95字节，不能含换行或控制字符\"}");
+        return wifi_response(req, "400 Bad Request", VI("{\"error\":\"Chữ ký tối đa 95 byte, không chứa xuống dòng\"}", "{\"error\":\"签名最多95字节，不能含换行或控制字符\"}"));
     portENTER_CRITICAL(&s_lock);
     bool accepted = admission_begin(s_stopping, &s_upload_active);
     portEXIT_CRITICAL(&s_lock);
-    if (!accepted) return wifi_response(req, "409 Conflict", "{\"error\":\"正在传输，请完成后再设置签名\"}");
+    if (!accepted) return wifi_response(req, "409 Conflict", VI("{\"error\":\"Đang truyền tệp, chờ xong rồi đổi chữ ký\"}", "{\"error\":\"正在传输，请完成后再设置签名\"}"));
     esp_err_t err = req->method == HTTP_POST ? s_cfg.signature_set_cb(text) :
                    s_cfg.signature_get_cb(text, sizeof(text)) ? ESP_OK : ESP_FAIL;
     portENTER_CRITICAL(&s_lock); s_upload_active = false; portEXIT_CRITICAL(&s_lock);
-    if (err != ESP_OK) return wifi_response(req, "500 Internal Server Error", "{\"error\":\"签名保存或读取失败，请重试\"}");
+    if (err != ESP_OK) return wifi_response(req, "500 Internal Server Error", VI("{\"error\":\"Lưu hoặc đọc chữ ký thất bại, thử lại\"}", "{\"error\":\"签名保存或读取失败，请重试\"}"));
     cJSON *json = cJSON_CreateObject();
     if (!json) return ESP_ERR_NO_MEM;
     cJSON_AddStringToObject(json, "signature", text);
@@ -3205,7 +3212,7 @@ static esp_err_t clock_handler(httpd_req_t *req) {
     return wifi_response(req, "200 OK", "{\"ok\":true}");
 }
 static esp_err_t titles_handler(httpd_req_t *req) {
-    if (!management_request(req)) return wifi_response(req, "403 Forbidden", "{\"error\":\"请从设备显示的地址打开管理页面\"}");
+    if (!management_request(req)) return wifi_response(req, "403 Forbidden", VI("{\"error\":\"Hãy mở đúng địa chỉ IP hiển thị trên máy đọc sách\"}", "{\"error\":\"请从设备显示的地址打开管理页面\"}"));
     if (!s_cfg.title_get_cb || !s_cfg.title_set_cb) return respond_error(req, 503);
     char query[1024] = {0}, choice[16] = {0}, encoded[766], name[256] = {0};
     if (httpd_req_get_url_query_str(req, query, sizeof(query)) != ESP_OK ||
@@ -3271,7 +3278,7 @@ static esp_err_t titles_handler(httpd_req_t *req) {
 }
 
 static esp_err_t upload_handler(httpd_req_t *req) {
-    if (!management_request(req)) return wifi_response(req, "403 Forbidden", "{\"error\":\"请从设备显示的地址打开管理页面\"}");
+    if (!management_request(req)) return wifi_response(req, "403 Forbidden", VI("{\"error\":\"Hãy mở đúng địa chỉ IP hiển thị trên máy đọc sách\"}", "{\"error\":\"请从设备显示的地址打开管理页面\"}"));
     char query[512], encoded[361], name[121], path[288], part[296], replace[8];
     if (httpd_req_get_url_query_str(req, query, sizeof(query)) != ESP_OK ||
         httpd_query_key_value(query, "name", encoded, sizeof(encoded)) != ESP_OK || !decode_name(encoded, name))
@@ -3283,7 +3290,7 @@ static esp_err_t upload_handler(httpd_req_t *req) {
     portENTER_CRITICAL(&s_lock);
     if (!admission_begin(s_stopping, &s_upload_active)) {
         portEXIT_CRITICAL(&s_lock);
-        return wifi_response(req, "503 Service Unavailable", "{\"error\":\"网络正在切换，请连接后重试\"}");
+        return wifi_response(req, "503 Service Unavailable", VI("{\"error\":\"Mạng đang chuyển đổi, kết nối xong rồi thử lại\"}", "{\"error\":\"网络正在切换，请连接后重试\"}"));
     }
     s_status.state = READ_PICO_TRANSFER_UPLOADING; s_status.last_error = ESP_OK;
     memcpy(s_status.cur_name, name, strlen(name) + 1);
@@ -3303,8 +3310,8 @@ static esp_err_t upload_handler(httpd_req_t *req) {
 }
 
 static esp_err_t media_upload_handler(httpd_req_t *req, const char *root, unsigned kind, size_t limit) {
-    if (!management_request(req)) return wifi_response(req, "403 Forbidden", "{\"error\":\"请从设备显示的地址打开管理页面\"}");
-    if (s_cfg.is_flash) return wifi_response(req, "400 Bad Request", "{\"error\":\"请插入 TF 卡后重试\"}");
+    if (!management_request(req)) return wifi_response(req, "403 Forbidden", VI("{\"error\":\"Hãy mở đúng địa chỉ IP hiển thị trên máy đọc sách\"}", "{\"error\":\"请从设备显示的地址打开管理页面\"}"));
+    if (s_cfg.is_flash) return wifi_response(req, "400 Bad Request", VI("{\"error\":\"Vui lòng lắp thẻ nhớ TF rồi thử lại\"}", "{\"error\":\"请插入 TF 卡后重试\"}"));
     char query[512], encoded[361], name[121], path[320], part[328], replace[8];
     if (httpd_req_get_url_query_str(req, query, sizeof(query)) != ESP_OK ||
         httpd_query_key_value(query, "name", encoded, sizeof(encoded)) != ESP_OK ||
@@ -3317,11 +3324,11 @@ static esp_err_t media_upload_handler(httpd_req_t *req, const char *root, unsign
     char wallpaper[8] = {0};
     bool set_wallpaper = kind == 1 && httpd_query_key_value(query, "wallpaper", wallpaper, sizeof(wallpaper)) == ESP_OK && !strcmp(wallpaper, "1");
     if (set_wallpaper && !s_cfg.wallpaper_set_cb)
-        return wifi_response(req, "503 Service Unavailable", "{\"error\":\"锁屏壁纸设置不可用\"}");
+        return wifi_response(req, "503 Service Unavailable", VI("{\"error\":\"Cài ảnh nền khóa máy tạm không khả dụng\"}", "{\"error\":\"锁屏壁纸设置不可用\"}"));
     portENTER_CRITICAL(&s_lock);
     if (!admission_begin(s_stopping, &s_upload_active)) {
         portEXIT_CRITICAL(&s_lock);
-        return wifi_response(req, "503 Service Unavailable", "{\"error\":\"网络正在切换，请稍后重试\"}");
+        return wifi_response(req, "503 Service Unavailable", VI("{\"error\":\"Mạng đang chuyển đổi, thử lại sau\"}", "{\"error\":\"网络正在切换，请稍后重试\"}"));
     }
     s_status.state = READ_PICO_TRANSFER_UPLOADING; s_status.last_error = ESP_OK;
     memcpy(s_status.cur_name, name, strlen(name) + 1);
@@ -3336,7 +3343,7 @@ static esp_err_t media_upload_handler(httpd_req_t *req, const char *root, unsign
     if (result.changed) { s_status.done_count++; s_status.changed_count++; }
     portEXIT_CRITICAL(&s_lock);
     if (wallpaper_failed)
-        return wifi_response(req, "500 Internal Server Error", "{\"error\":\"图片已上传，但设置锁屏壁纸失败\"}");
+        return wifi_response(req, "500 Internal Server Error", VI("{\"error\":\"Đã tải ảnh lên nhưng cài làm ảnh nền bị lỗi\"}", "{\"error\":\"图片已上传，但设置锁屏壁纸失败\"}"));
     return file_response(req, result, false, path);
 }
 
@@ -3349,8 +3356,8 @@ static esp_err_t font_upload_handler(httpd_req_t *req) {
 }
 
 static esp_err_t file_upload_handler(httpd_req_t *req) {
-    if (!management_request(req)) return wifi_response(req, "403 Forbidden", "{\"error\":\"请从设备显示的地址打开\"}");
-    if (s_cfg.is_flash) return wifi_response(req, "400 Bad Request", "{\"error\":\"请插入 TF 卡后重试\"}");
+    if (!management_request(req)) return wifi_response(req, "403 Forbidden", VI("{\"error\":\"Hãy mở đúng địa chỉ hiển thị trên máy\"}", "{\"error\":\"请从设备显示的地址打开\"}"));
+    if (s_cfg.is_flash) return wifi_response(req, "400 Bad Request", VI("{\"error\":\"Vui lòng lắp thẻ nhớ TF rồi thử lại\"}", "{\"error\":\"请插入 TF 卡后重试\"}"));
     char query[800], encoded[720], relative[240], replace[8], path[256];
     if (httpd_req_get_url_query_str(req, query, sizeof(query)) != ESP_OK ||
         httpd_query_key_value(query, "path", encoded, sizeof(encoded)) != ESP_OK ||
@@ -3361,7 +3368,7 @@ static esp_err_t file_upload_handler(httpd_req_t *req) {
     portENTER_CRITICAL(&s_lock);
     if (!admission_begin(s_stopping, &s_upload_active)) {
         portEXIT_CRITICAL(&s_lock);
-        return wifi_response(req, "503 Service Unavailable", "{\"error\":\"网络正在切换，请稍后重试\"}");
+        return wifi_response(req, "503 Service Unavailable", VI("{\"error\":\"Mạng đang chuyển đổi, thử lại sau\"}", "{\"error\":\"网络正在切换，请稍后重试\"}"));
     }
     s_status.state = READ_PICO_TRANSFER_UPLOADING; s_status.last_error = ESP_OK;
     snprintf(s_status.cur_name, sizeof(s_status.cur_name), "%s", name);
@@ -3386,31 +3393,31 @@ static esp_err_t files_error(httpd_req_t *req, const char *status, const char *m
 typedef struct { char name[241]; uint64_t size; bool directory; } transfer_file_entry_t;
 
 static esp_err_t files_list_handler(httpd_req_t *req) {
-    if (!management_request(req)) return files_error(req, "403 Forbidden", "{\"error\":\"请从设备显示的地址打开\"}");
-    if (s_cfg.is_flash) return files_error(req, "400 Bad Request", "{\"error\":\"TF 卡尚未就绪\"}");
+    if (!management_request(req)) return files_error(req, "403 Forbidden", VI("{\"error\":\"Hãy mở đúng địa chỉ hiển thị trên máy\"}", "{\"error\":\"请从设备显示的地址打开\"}"));
+    if (s_cfg.is_flash) return files_error(req, "400 Bad Request", VI("{\"error\":\"Thẻ nhớ TF chưa sẵn sàng\"}", "{\"error\":\"TF 卡尚未就绪\"}"));
     char query[800] = {0}, encoded[720] = {0}, relative[240] = {0}, path[256];
     if (httpd_req_get_url_query_len(req) && httpd_req_get_url_query_str(req, query, sizeof(query)) != ESP_OK)
-        return files_error(req, "400 Bad Request", "{\"error\":\"目录地址过长\"}");
+        return files_error(req, "400 Bad Request", VI("{\"error\":\"Đường dẫn thư mục quá dài\"}", "{\"error\":\"目录地址过长\"}"));
     esp_err_t path_result = httpd_query_key_value(query, "path", encoded, sizeof(encoded));
     if (path_result != ESP_OK && path_result != ESP_ERR_NOT_FOUND)
-        return files_error(req, "400 Bad Request", "{\"error\":\"目录地址无效\"}");
+        return files_error(req, "400 Bad Request", VI("{\"error\":\"Đường dẫn thư mục không hợp lệ\"}", "{\"error\":\"目录地址无效\"}"));
     if (path_result == ESP_OK && !sd_decode_relative(encoded, relative, true))
-        return files_error(req, "400 Bad Request", "{\"error\":\"目录地址无效\"}");
+        return files_error(req, "400 Bad Request", VI("{\"error\":\"Đường dẫn thư mục không hợp lệ\"}", "{\"error\":\"目录地址无效\"}"));
     if (!sd_absolute(relative, path, sizeof(path)))
-        return files_error(req, "400 Bad Request", "{\"error\":\"目录地址过长\"}");
+        return files_error(req, "400 Bad Request", VI("{\"error\":\"Đường dẫn thư mục quá dài\"}", "{\"error\":\"目录地址过长\"}"));
     char page_text[12] = {0};
     size_t page = 0;
     if (httpd_query_key_value(query, "page", page_text, sizeof(page_text)) == ESP_OK) {
         char *end = NULL;
         unsigned long value = strtoul(page_text, &end, 10);
         if (!page_text[0] || *end || value > 100000)
-            return files_error(req, "400 Bad Request", "{\"error\":\"页码无效\"}");
+            return files_error(req, "400 Bad Request", VI("{\"error\":\"Số trang không hợp lệ\"}", "{\"error\":\"页码无效\"}"));
         page = value;
     }
     DIR *dir = opendir(path);
-    if (!dir) return files_error(req, "404 Not Found", "{\"error\":\"目录不存在或无法读取\"}");
+    if (!dir) return files_error(req, "404 Not Found", VI("{\"error\":\"Thư mục không tồn tại hoặc không đọc được\"}", "{\"error\":\"目录不存在或无法读取\"}"));
     transfer_file_entry_t *items = heap_caps_calloc(TRANSFER_FILE_PAGE_SIZE, sizeof(*items), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    if (!items) { closedir(dir); return files_error(req, "500 Internal Server Error", "{\"error\":\"内存不足\"}"); }
+    if (!items) { closedir(dir); return files_error(req, "500 Internal Server Error", VI("{\"error\":\"Không đủ bộ nhớ\"}", "{\"error\":\"内存不足\"}")); }
     size_t total = 0, count = 0;
     for (int pass = 0; pass < 2; ++pass) {
         rewinddir(dir);
@@ -3625,12 +3632,12 @@ static void sync_upload_root_after_edit(const char *action, const char *source, 
 }
 
 static esp_err_t files_mutation_handler(httpd_req_t *req) {
-    if (!management_request(req)) return files_error(req, "403 Forbidden", "{\"error\":\"请从设备显示的地址打开\"}");
-    if (s_cfg.is_flash) return files_error(req, "400 Bad Request", "{\"error\":\"TF 卡尚未就绪\"}");
+    if (!management_request(req)) return files_error(req, "403 Forbidden", VI("{\"error\":\"Hãy mở đúng địa chỉ hiển thị trên máy\"}", "{\"error\":\"请从设备显示的地址打开\"}"));
+    if (s_cfg.is_flash) return files_error(req, "400 Bad Request", VI("{\"error\":\"Thẻ nhớ TF chưa sẵn sàng\"}", "{\"error\":\"TF 卡尚未就绪\"}"));
     char body[800] = {0};
     if (!req->content_len || !recv_small_body(req, body, sizeof(body)) ||
         strstr(body, "\\u0000") || !flat_file_request(body))
-        return files_error(req, "400 Bad Request", "{\"error\":\"操作参数无效\"}");
+        return files_error(req, "400 Bad Request", VI("{\"error\":\"Tham số thao tác không hợp lệ\"}", "{\"error\":\"操作参数无效\"}"));
     cJSON *json = cJSON_Parse(body);
     const cJSON *action = json ? cJSON_GetObjectItemCaseSensitive(json, "action") : NULL;
     const cJSON *from = json ? cJSON_GetObjectItemCaseSensitive(json, "path") : NULL;
@@ -3640,21 +3647,21 @@ static esp_err_t files_mutation_handler(httpd_req_t *req) {
         (!strcmp(action->valuestring, "delete") ? false :
          (!cJSON_IsString(to) || !sd_relative_valid(to->valuestring, false)))) {
         cJSON_Delete(json);
-        return files_error(req, "400 Bad Request", "{\"error\":\"文件路径无效\"}");
+        return files_error(req, "400 Bad Request", VI("{\"error\":\"Đường dẫn tệp không hợp lệ\"}", "{\"error\":\"文件路径无效\"}"));
     }
     char source[256], target[256] = {0};
     bool has_target = strcmp(action->valuestring, "delete") != 0;
     if (!sd_absolute(from->valuestring, source, sizeof(source)) ||
         (has_target && !sd_absolute(to->valuestring, target, sizeof(target)))) {
         cJSON_Delete(json);
-        return files_error(req, "400 Bad Request", "{\"error\":\"文件路径过长\"}");
+        return files_error(req, "400 Bad Request", VI("{\"error\":\"Đường dẫn tệp quá dài\"}", "{\"error\":\"文件路径过长\"}"));
     }
     bool accepted;
     portENTER_CRITICAL(&s_lock);
     accepted = admission_begin(s_stopping, &s_upload_active);
     if (accepted) s_status.state = READ_PICO_TRANSFER_UPLOADING;
     portEXIT_CRITICAL(&s_lock);
-    if (!accepted) { cJSON_Delete(json); return files_error(req, "503 Service Unavailable", "{\"error\":\"设备正忙，请稍后重试\"}"); }
+    if (!accepted) { cJSON_Delete(json); return files_error(req, "503 Service Unavailable", VI("{\"error\":\"Thiết bị đang bận, thử lại sau\"}", "{\"error\":\"设备正忙，请稍后重试\"}")); }
     int status = 400;
     bool may_have_changed = false;
     struct stat st;
@@ -3711,10 +3718,10 @@ static esp_err_t files_mutation_handler(httpd_req_t *req) {
     set_error(ESP_OK);
     cJSON_Delete(json);
     if (status == 200) return files_error(req, "200 OK", "{\"ok\":true}");
-    if (status == 404) return files_error(req, "404 Not Found", "{\"error\":\"文件或目录不存在\"}");
-    if (status == 409) return files_error(req, "409 Conflict", "{\"error\":\"目标文件已存在\"}");
-    if (status == 507) return files_error(req, "507 Insufficient Storage", "{\"error\":\"TF 卡空间不足或读写失败\"}");
-    return files_error(req, "400 Bad Request", "{\"error\":\"当前操作不支持该文件\"}");
+    if (status == 404) return files_error(req, "404 Not Found", VI("{\"error\":\"Tệp hoặc thư mục không tồn tại\"}", "{\"error\":\"文件或目录不存在\"}"));
+    if (status == 409) return files_error(req, "409 Conflict", VI("{\"error\":\"Tệp đích đã tồn tại\"}", "{\"error\":\"目标文件已存在\"}"));
+    if (status == 507) return files_error(req, "507 Insufficient Storage", VI("{\"error\":\"Thẻ TF đầy hoặc lỗi đọc/ghi\"}", "{\"error\":\"TF 卡空间不足或读写失败\"}"));
+    return files_error(req, "400 Bad Request", VI("{\"error\":\"Không hỗ trợ thao tác này với tệp đã chọn\"}", "{\"error\":\"当前操作不支持该文件\"}"));
 }
 
 /* ---- 生命周期 / Lifecycle ---- */
