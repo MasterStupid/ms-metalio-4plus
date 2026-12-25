@@ -1369,7 +1369,7 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
             char name[96]; snprintf(name, sizeof(name), "%s", s_wallpapers[s_wallpaper_selected].name);
             fit_value(name, 570);
             ui_text_vc(fb, 342, 859, 24, name, EPD_DRAW_ALIGN_CENTER, false);
-            char position[40];
+            char position[96];
             snprintf(position, sizeof(position), VI("%d / %d · Vuốt lên/xuống để chuyển", "%d / %d · 上下滑动切换"), s_wallpaper_selected + 1, s_wallpaper_count);
             ui_text_vc(fb, 342, 908, 20, position, EPD_DRAW_ALIGN_CENTER, false);
         }

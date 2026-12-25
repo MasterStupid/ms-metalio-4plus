@@ -2319,7 +2319,7 @@ static void draw_background_picker(uint8_t *fb) {
     ui_fill_rect_fast(preview, UI_GRAY_WHITE, fb);
     if (s_background_ready) ui_reader_background_paint(fb, preview, false);
     ui_draw_control_frame(fb, preview, 0, UI_GRAY_BLACK);
-    char name[128] = VI("Chưa có ảnh", "暂无图片"), position[48];
+    char name[128] = VI("Chưa có ảnh", "暂无图片"), position[96];
     if (s_background_count) {
         const char *base = strrchr(s_backgrounds[s_background_selected].path, '/');
         copy_text(name, sizeof(name), base ? base + 1 : VI("Hình nền", "背景"));
@@ -2564,7 +2564,7 @@ static void reader_indent_hold_cancel(void) {
 static void draw_indent_adjustments(uint8_t *fb) {
     bool preview=s_indent_hold.active&&!s_indent_hold.cancelled;
     int value=preview?s_indent_hold.value:app_settings_book_indent_adjust();
-    char adjustment[28];snprintf(adjustment,sizeof(adjustment),VI("%+d px · Đặt lại", "%+d px · 复位"),value);
+    char adjustment[48];snprintf(adjustment,sizeof(adjustment),VI("%+d px · Đặt lại", "%+d px · 复位"),value);
     const char *labels[]={"−",adjustment,"+"};
     for(int i=0;i<3;++i){
         EpdRect control=indent_adjust_rect(i);
@@ -2685,7 +2685,7 @@ static void draw_reading_toggle(uint8_t *fb, int index, const char *title,
 }
 static void draw_reading_settings(uint8_t* fb) {
     draw_sheet(fb, reading_settings_top(), VI("Cài đặt đọc", "阅读设置"));
-    char interval[24];
+    char interval[40];
     unsigned pages = app_settings_reader_full_pages();
     if (pages) snprintf(interval, sizeof(interval), VI("Mỗi %u trang", "每 %u 页"), pages);
 #if KIIKO_BOARD_METALIO47
@@ -3746,7 +3746,7 @@ static void draw_reader_outer(uint8_t *fb,size_t page) {
         char chapter_name[72] = {0};
         reader_footer_chapter_name(chapter_name, sizeof(chapter_name));
         const int footer_px = 24;
-        char progress[48];
+        char progress[64];
         snprintf(progress, sizeof(progress), VI("%u/%u · Toàn sách %u%%", "%u/%u · 全书 %u%%"),
                  (unsigned)page + 1, (unsigned)book_layout_page_count(), percent(page));
         char chapter_line[192];

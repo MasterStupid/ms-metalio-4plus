@@ -90,7 +90,7 @@ static read_pico_sd_info_t s_sd;
 static bool s_sd_format_confirm;
 // 格式化尝试的反馈，显示在卡片的信息行上；为空时回到提示语。
 // Feedback from a format attempt, shown on the card's info line; empty falls back to the hint.
-static char s_sd_notice[64];
+static char s_sd_notice[96];
 typedef enum { FILE_VIEW_LIST, FILE_VIEW_ACTIONS, FILE_VIEW_RENAME, FILE_VIEW_MOVE } file_view_t;
 static file_view_t s_view;
 static file_item_t s_selected;
@@ -627,7 +627,7 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         ui_text(fb, 36, 172, 20, path, EPD_DRAW_ALIGN_LEFT, false);
         int folders = 0, files = 0;
         for (int i = 0; i < s_count; ++i) s_files[i].is_dir ? ++folders : ++files;
-        char summary[48]; snprintf(summary, sizeof(summary), VI("%d thư mục · %d tệp", "%d个文件夹 · %d个文件"), folders, files);
+        char summary[64]; snprintf(summary, sizeof(summary), VI("%d thư mục · %d tệp", "%d个文件夹 · %d个文件"), folders, files);
         ui_text(fb, 648, 172, 20, summary, EPD_DRAW_ALIGN_RIGHT, false);
         file_rule(fb, 36, 202, 612);
         if (s_message[0] && s_folder != 3) ui_text(fb, 36, 238, 27, s_message, EPD_DRAW_ALIGN_LEFT, false);
