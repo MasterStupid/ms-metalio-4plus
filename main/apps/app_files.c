@@ -668,7 +668,7 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
         ui_fill_round_rect(fb, storage, 24, UI_GRAY_WHITE);
         file_card_border(fb, storage, 24);
         ui_text(fb, 58, 188, 27, VI("Thẻ nhớ", "存储卡"), EPD_DRAW_ALIGN_LEFT, false);
-        char total[32], usage[80];
+        char total[32], usage[96];
         if (s_sd.mounted) {
             storage_usage(&s_sd,total,sizeof(total),usage,sizeof(usage));
         } else if (sd_needs_format()) {
