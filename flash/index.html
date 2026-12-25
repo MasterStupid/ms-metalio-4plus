@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f5f0">
+  <meta name="description" content="Mstupid Web Flasher cho máy đọc sách Metalio E-Ink 4 Plus (ESP32-S31) — nạp firmware, đọc thông tin chip và xem serial log trực tiếp trên Chrome/Edge.">
+  <title>Mstupid · Web Flasher (Metalio E-Ink 4 Plus / ESP32-S31)</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="page">
+    <header class="hero">
+      <div class="hero-top">
+        <span class="badge">ESP32-S31 · WebSerial</span>
+        <span id="browserStatus" class="status-pill">Đang kiểm tra trình duyệt…</span>
+      </div>
+      <h1>Mstupid Web Flasher</h1>
+      <p class="subtitle">
+        Nạp firmware độc lập <strong>Mstupid</strong>, kiểm tra thông số phần cứng và xem Serial Log cho
+        <strong>Metalio E-Ink 4 Plus (V1.5 · 16 MB Flash · E0470A14-AF)</strong> ngay trên trình duyệt Chrome / Edge / Brave.
+      </p>
+      <div class="hero-links">
+        <a href="https://github.com/MasterStupid/ms-metalio-4plus" target="_blank" rel="noopener">GitHub Repo ↗</a>
+        <a href="https://github.com/MasterStupid/ms-metalio-4plus/releases" target="_blank" rel="noopener">Releases ↗</a>
+        <a href="./mstupid-s31-update.json" target="_blank" rel="noopener">OTA Manifest ↗</a>
+        <a href="./THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">Third-Party Notices</a>
+      </div>
+    </header>
+
+    <section class="card notice-card">
+      <h2>Chuẩn bị trước khi nạp</h2>
+      <ol class="steps-list">
+        <li>Dùng cáp <strong>USB-C truyền dữ liệu</strong> cắm máy đọc sách vào máy tính (Chrome, Edge hoặc Brave bản desktop).</li>
+        <li>Nếu máy không tự vào chế độ nạp: giữ đồng thời phím <strong>AI + Nguồn</strong> khoảng <strong>3–5 giây</strong> để vào <strong>BOOT mode</strong>.</li>
+        <li><strong>Nên sao lưu flash 16 MB gốc</strong> bằng <code>esptool</code> trước khi cài lần đầu từ firmware khác.</li>
+      </ol>
+    </section>
+
+    <div class="grid-2">
+      <!-- Column 1: Device Inspector & Connection -->
+      <section class="card">
+        <div class="card-head">
+          <h2>1. Kết nối & Đọc thông tin máy</h2>
+          <span id="connBadge" class="pill muted">Chưa kết nối</span>
+        </div>
+
+        <div class="controls-row">
+          <label class="field">
+            <span>Tốc độ baud</span>
+            <select id="baudRate">
+              <option value="460800" selected>460800 (Nhanh · Khuyên dùng)</option>
+              <option value="115200">115200 (Ổn định)</option>
+              <option value="921600">921600 (Rất nhanh)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="btn-group">
+          <button id="btnConnect" class="btn primary" type="button">Kết nối & Đọc Chip ESP32-S31</button>
+          <button id="btnDisconnect" class="btn" type="button" disabled>Ngắt kết nối</button>
+        </div>
+
+        <dl class="info-grid" id="deviceInfo">
+          <div><dt>Chip</dt><dd id="infoChip">—</dd></div>
+          <div><dt>Địa chỉ MAC</dt><dd id="infoMac">—</dd></div>
+          <div><dt>Flash ID / Size</dt><dd id="infoFlash">—</dd></div>
+          <div><dt>Tính năng</dt><dd id="infoFeatures">—</dd></div>
+        </dl>
+
+        <div class="divider"></div>
+
+        <div class="card-head">
+          <h3>Serial Monitor (115200 baud)</h3>
+          <span id="monBadge" class="pill muted">Đang tắt</span>
+        </div>
+        <p class="hint">Đọc boot log trực tiếp từ cổng USB-Serial khi khởi động máy để kiểm tra phân vùng, pin và phần cứng.</p>
+        <div class="btn-group">
+          <button id="btnMonitorStart" class="btn" type="button">Mở Serial Log</button>
+          <button id="btnMonitorStop" class="btn" type="button" disabled>Dừng</button>
+          <button id="btnCopyLog" class="btn" type="button">Sao chép Log</button>
+          <button id="btnClearLog" class="btn" type="button">Xóa Log</button>
+        </div>
+      </section>
+
+      <!-- Column 2: Firmware Flash -->
+      <section class="card">
+        <div class="card-head">
+          <h2>2. Nạp Firmware Mstupid</h2>
+          <span id="manifestBadge" class="pill">Đang tải manifest…</span>
+        </div>
+
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-tab="release" type="button" role="tab" aria-selected="true">Bản build mới nhất</button>
+          <button class="tab" data-tab="local" type="button" role="tab" aria-selected="false">Chọn file .bin trên máy</button>
+        </div>
+
+        <!-- Tab A: Latest release from GitHub Pages -->
+        <div id="tabRelease" class="tab-panel">
+          <div id="releaseSummary" class="release-box">
+            <p class="muted">Đang kiểm tra <code>manifest.json</code> trên GitHub Pages…</p>
+          </div>
+
+          <div class="mode-group">
+            <label class="radio-card">
+              <input type="radio" name="flashMode" value="full" checked>
+              <div>
+                <strong>Cài đầy đủ (Full 4 thành phần)</strong>
+                <small>Ghi <code>0x2000</code> bootloader + <code>0x8000</code> partitions + <code>0xd000</code> otadata + <code>0x10000</code> app. Dùng khi cài lần đầu hoặc chuyển từ firmware khác.</small>
+              </div>
+            </label>
+            <label class="radio-card">
+              <input type="radio" name="flashMode" value="app">
+              <div>
+                <strong>Chỉ cập nhật App (<code>0x10000</code>)</strong>
+                <small>Dành cho máy đã có sẵn phân vùng Mstupid / kiikoread 2-slot. Giữ cài đặt NVS & dữ liệu.</small>
+              </div>
+            </label>
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="eraseAll">
+            <span>Xóa toàn bộ Flash trước khi nạp (<code>erase_all</code> — chỉ bật khi cần khôi phục sạch, mất dữ liệu NVS)</span>
+          </label>
+
+          <div class="btn-group">
+            <button id="btnFlashRelease" class="btn primary" type="button" disabled>Kiểm tra SHA-256 & Nạp Firmware</button>
+          </div>
+
+          <div id="downloadLinks" class="download-row" hidden></div>
+        </div>
+
+        <!-- Tab B: Local .bin files -->
+        <div id="tabLocal" class="tab-panel" hidden>
+          <p class="hint">
+            Nạp trực tiếp file <code>.bin</code> bạn tự build hoặc tải về. Kiểm tra đúng offset cho ESP32-S31
+            (<code>0x2000</code> bootloader, <code>0x8000</code> partitions, <code>0xd000</code> otadata, <code>0x10000</code> app).
+          </p>
+          <div class="local-inputs">
+            <label class="file-row">
+              <span>App <code>0x10000</code></span>
+              <input id="fileApp" type="file" accept=".bin">
+            </label>
+            <label class="file-row">
+              <span>Bootloader <code>0x2000</code> (tùy chọn)</span>
+              <input id="fileBoot" type="file" accept=".bin">
+            </label>
+            <label class="file-row">
+              <span>Partitions <code>0x8000</code> (tùy chọn)</span>
+              <input id="filePart" type="file" accept=".bin">
+            </label>
+            <label class="file-row">
+              <span>OTA Data <code>0xd000</code> (tùy chọn)</span>
+              <input id="fileOta" type="file" accept=".bin">
+            </label>
+          </div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="localEraseAll">
+            <span>Xóa toàn bộ Flash trước khi nạp (<code>erase_all</code>)</span>
+          </label>
+          <div class="btn-group">
+            <button id="btnFlashLocal" class="btn primary" type="button" disabled>Nạp các file .bin đã chọn</button>
+          </div>
+        </div>
+
+        <div class="progress-wrap" id="progressWrap" hidden>
+          <div class="progress-meta">
+            <span id="progressLabel">Đang chuẩn bị…</span>
+            <span id="progressPct">0%</span>
+          </div>
+          <div class="progress-track"><div id="progressBar" class="progress-fill"></div></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Console & Tiến trình</h2>
+        <span class="muted">esptool-js v0.8.0 (ESP32-S31)</span>
+      </div>
+      <pre id="consoleLog" class="terminal" aria-live="polite"></pre>
+    </section>
+
+    <footer class="footer">
+      <p>
+        <strong>Mstupid</strong> cho Metalio E-Ink 4 Plus (ESP32-S31) · Xây dựng trên nền mã nguồn mở
+        <code>kiikoread</code> / <code>MindReset Read Pico</code> ·
+        <a href="./LICENSE" target="_blank" rel="noopener">LICENSE</a> ·
+        <a href="./THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">THIRD_PARTY_NOTICES.md</a>
+      </p>
+    </footer>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

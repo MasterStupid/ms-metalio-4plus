@@ -1,0 +1,72 @@
+name: Deploy Mstupid Web Flasher & OTA
+
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      ota_notes:
+        description: "Optional OTA release notes shown on device"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-firmware:
+    name: Build Mstupid Firmware for Pages
+    runs-on: ubuntu-latest
+    container: espressif/idf:v6.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Mstupid Metalio 4 Plus (ESP32-S31)
+        shell: bash
+        env:
+          MSTUPID_OTA_ORIGIN: "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
+          MSTUPID_OTA_NOTES: ${{ inputs.ota_notes }}
+        run: |
+          . "$IDF_PATH/export.sh"
+          python tools/build_firmware.py --board metalio47 \
+            --idf-metalio47 "$IDF_PATH" --python "$(command -v python)" \
+            --output build/boards \
+            --s31-pie --s31-text-ripple --s31-reader-panel37
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mstupid-pages-package
+          path: build/boards/packages/
+          retention-days: 7
+
+  deploy:
+    name: Stage & Deploy GitHub Pages
+    needs: [build-firmware]
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: mstupid-pages-package
+          path: dist-packages
+      - name: Stage Web Flasher and OTA bundle
+        run: |
+          ORIGIN="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
+          python3 tools/stage_mstupid_site.py _site \
+            --package-dir dist-packages/metalio47 \
+            --origin "$ORIGIN"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

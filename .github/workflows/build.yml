@@ -1,0 +1,166 @@
+name: Build Mstupid Firmware
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      version_override:
+        description: "Optional version override for metalio47 (format X.Y.Z or X.Y.Z-rcN; empty uses boards/metalio47/board.json)"
+        required: false
+        default: ""
+      ota_notes:
+        description: "Release notes written into mstupid-s31-update.json"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  host-tests:
+    name: S31 Host Regressions
+    env:
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Clang for sanitizer host regressions
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/mstupid-host-cc"
+          ln -s "$(command -v clang)" "$RUNNER_TEMP/mstupid-host-cc/cc"
+          echo "$RUNNER_TEMP/mstupid-host-cc" >> "$GITHUB_PATH"
+      - name: Board, license, and S31 pipeline regressions
+        shell: bash
+        run: |
+          python3 tools/license_notices_host_test.py
+          python3 tools/board_layer_host_test.py
+          python3 tools/board_selection_host_test.py
+          python3 tools/test_s31_pipeline_lut.py
+          python3 tools/test_s31_lcd_interrupt_guard.py
+          python3 tools/test_s31_dma_chain.py
+          python3 tools/test_s31_line_queue.py
+          python3 tools/test_s31_radio_margin.py
+          python3 tools/test_home_minute_present.py
+          python3 tools/s31_controlled_restart_host_test.py
+          bash tools/run_metalio_cover_cache_host_test.sh
+          python3 tools/board_source_view.py --board metalio47 --tests --output build/host/metalio47
+          python3 build/host/metalio47/tools/metalio_vcom_host_test.py
+          python3 build/host/metalio47/tools/test_glass_geometry.py
+          python3 build/host/metalio47/tools/metalio_clock_cache_host_test.py
+      - name: S31 OTA, sleep, settings, and Web Flasher regressions
+        shell: bash
+        working-directory: build/host/metalio47
+        run: |
+          mkdir -p build/book-tests
+          python3 tools/metalio_local_update_host_test.py
+          python3 tools/metalio_sleep_host_test.py
+          python3 tools/metalio_light_transaction_host_test.py
+          python3 tools/metalio_deep_sleep_host_test.py
+          python3 tools/metalio_poweroff_host_test.py
+          python3 tools/metalio_boot_wake_host_test.py
+          python3 tools/metalio_lock_key_host_test.py
+          python3 tools/metalio_lock_resume_host_test.py
+          python3 tools/metalio_mount_resume_host_test.py
+          python3 tools/txt_utf16_host_test.py
+          python3 tools/metalio_wake_media_recovery_host_test.py
+          python3 tools/metalio_power_choice_host_test.py
+          python3 tools/settings_layout_font_host_test.py
+          cc -std=c11 -D_DEFAULT_SOURCE -DKIIKO_BOARD_METALIO47=1 -Wall -Wextra -Werror -fsanitize=address,undefined -Itools/settings_backup_stubs -Imain tools/boot_state_host_test.c -o build/book-tests/boot-state
+          build/book-tests/boot-state
+          cc -std=gnu11 -Wall -Wextra -Werror -Itools/settings_backup_stubs \
+            -Icomponents/read_pico_transfer/include tools/settings_backup_host_test.c -o build/settings-backup
+          build/settings-backup
+          sh tools/run_app_loop_host_tests.sh
+          bash tools/run_display_navigation_tests.sh
+      - name: Web Flasher syntax and staging verification
+        shell: bash
+        run: |
+          node --check flash/app.js
+          python3 tools/stage_mstupid_site.py _site_check
+          rm -rf _site_check
+
+  build:
+    name: Build Firmware (${{ matrix.board }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        board: [metalio47, pico]
+    container: espressif/idf:v6.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Optional version override (metalio47)
+        if: matrix.board == 'metalio47' && inputs.version_override != ''
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("boards/metalio47/board.json")
+          d = json.loads(p.read_text(encoding="utf-8"))
+          d["version"] = "${{ inputs.version_override }}"
+          p.write_text(json.dumps(d, indent=2) + "\n", encoding="utf-8")
+          PY
+      - name: Build and verify board package
+        shell: bash
+        env:
+          MSTUPID_OTA_ORIGIN: "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
+          MSTUPID_OTA_NOTES: ${{ inputs.ota_notes }}
+        run: |
+          . "$IDF_PATH/export.sh"
+          extra=()
+          if [ "${{ matrix.board }}" = metalio47 ]; then extra=(--s31-pie --s31-text-ripple --s31-reader-panel37); fi
+          python tools/build_firmware.py --board "${{ matrix.board }}" \
+            --idf-${{ matrix.board }} "$IDF_PATH" --python "$(command -v python)" \
+            --output build/boards "${extra[@]}"
+          ls -la build/boards/packages/ build/boards/packages/${{ matrix.board }}/
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ matrix.board }}
+          path: build/boards/packages/
+
+  release:
+    name: Publish Mstupid GitHub Release
+    needs: [host-tests, build]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: firmware-metalio47
+          path: release-files
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          gh release create "$TAG" \
+            release-files/metalio47/bootloader.bin \
+            release-files/metalio47/partitions.bin \
+            release-files/metalio47/ota_data_initial.bin \
+            release-files/metalio47/firmware.bin \
+            release-files/metalio47/Mstupid-S31-update.bin \
+            release-files/metalio47/mstupid-s31-update.json \
+            release-files/metalio47/manifest.json \
+            release-files/metalio47/SHA256SUMS.txt \
+            release-files/metalio47/flash-command.txt \
+            release-files/mstupid-metalio47-*-USB.zip \
+            --title "Mstupid $TAG (Metalio E-Ink 4 Plus)" \
+            --generate-notes || \
+          gh release upload "$TAG" \
+            release-files/metalio47/bootloader.bin \
+            release-files/metalio47/partitions.bin \
+            release-files/metalio47/ota_data_initial.bin \
+            release-files/metalio47/firmware.bin \
+            release-files/metalio47/Mstupid-S31-update.bin \
+            release-files/metalio47/mstupid-s31-update.json \
+            release-files/metalio47/manifest.json \
+            release-files/metalio47/SHA256SUMS.txt \
+            release-files/metalio47/flash-command.txt \
+            release-files/mstupid-metalio47-*-USB.zip \
+            --clobber
