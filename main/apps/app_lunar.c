@@ -192,7 +192,7 @@ static void draw_bloc_view(uint8_t *fb) {
 }
 
 static void draw_month_view(uint8_t *fb) {
-    char buf[128];
+    char buf[160];
     /* Month header bar */
     EpdRect topbar = {36, 170, 612, 64};
     ui_fill_round_rect(fb, topbar, 20, UI_GRAY_BLACK);
@@ -231,7 +231,7 @@ static void draw_month_view(uint8_t *fb) {
                                    14, UI_GRAY_BLACK);
             }
         }
-        char sday[8], lday[16];
+        char sday[16], lday[28];
         snprintf(sday, sizeof(sday), "%d", d);
         if (ld.lunar_day == 1) snprintf(lday, sizeof(lday), "%d/%d", ld.lunar_day, ld.lunar_month);
         else snprintf(lday, sizeof(lday), "%d", ld.lunar_day);
