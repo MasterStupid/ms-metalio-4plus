@@ -17,6 +17,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include "esp_heap_caps.h"
+#if KIIKO_BOARD_METALIO47
+#include "../book/vi_nfc.h"
+#endif
 
 #define STBTT_STATIC
 #define STB_TRUETYPE_IMPLEMENTATION
@@ -66,7 +69,7 @@ static bool ready(void) {
     return s_ready;
 }
 
-static uint32_t next_cp(const char **p) {
+static uint32_t next_cp_raw(const char **p) {
     const unsigned char *s = (const unsigned char *)*p;
     uint32_t cp = *s++;
     if (cp < 0x80) { *p = (const char *)s; return cp; }
@@ -78,6 +81,22 @@ static uint32_t next_cp(const char **p) {
         cp = (cp << 6) | (s[i] & 0x3f);
     }
     *p = (const char *)(s + count);
+    return cp;
+}
+
+static uint32_t next_cp(const char **p) {
+    uint32_t cp = next_cp_raw(p);
+#if KIIKO_BOARD_METALIO47
+    while (**p) {
+        const char *peek = *p;
+        uint32_t mark = next_cp_raw(&peek);
+        if (!vi_nfc_is_mark(mark)) break;
+        uint32_t composed = vi_nfc_compose(cp, mark);
+        if (!composed) break;
+        cp = composed;
+        *p = peek;
+    }
+#endif
     return cp;
 }
 

@@ -15,6 +15,7 @@
 #include "book_epub.h"
 #include "book_cover.h"
 #include "book_index_cache.h"
+#include "vi_nfc.h"
 #include "zip_reader.h"
 #include "ttf_font.h"
 #include "esp_heap_caps.h"
@@ -414,7 +415,12 @@ static bool decode(span_t s, char *out, size_t cap, bool label, bool literal) {
         }
         char bytes[4]; size_t bytes_n = utf8_encode(cp, bytes);
         if (full || used + bytes_n >= cap) { if (!label) return false; full = true; continue; }
-        memcpy(out + used, bytes, bytes_n); used += bytes_n; out[used] = 0;
+        if (label) {
+            vi_nfc_append_utf8(out, &used, 0, bytes, bytes_n);
+            out[used] = 0;
+        } else {
+            memcpy(out + used, bytes, bytes_n); used += bytes_n; out[used] = 0;
+        }
     }
     return true;
 }

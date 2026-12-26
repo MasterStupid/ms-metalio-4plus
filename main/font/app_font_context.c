@@ -43,6 +43,11 @@ static const char* system_path(char fallback[TTF_FONT_PATH_MAX]) {
 #endif
     const char* chosen = app_settings_system_font_path();
     if (chosen[0]) return chosen;
+#if KIIKO_BOARD_METALIO47
+    // Keep built-in Be Vietnam Pro as default on metalio47 instead of auto-loading stock Chinese SD fonts.
+    (void)fallback;
+    return TTF_FONT_BUILTIN;
+#else
     if (snprintf(fallback, TTF_FONT_PATH_MAX, "%s/Hei.ttf", app_settings_fonts_dir()) >= TTF_FONT_PATH_MAX)
         return TTF_FONT_BUILTIN;
     struct stat st;
@@ -50,6 +55,7 @@ static const char* system_path(char fallback[TTF_FONT_PATH_MAX]) {
     if (!ttf_font_count()) ttf_font_scan();
     const ttf_font_item_t *item = ttf_font_item(0);
     return item && font_file(item->path, &st) ? item->path : TTF_FONT_BUILTIN;
+#endif
 }
 
 static bool activate(const char* path) {

@@ -830,10 +830,23 @@ esp_err_t book_txt_open(book_txt_t *b, const char *path) {
 #if KIIKO_BOARD_METALIO47
         else if((b->utf16=utf16_probe(r->bytes,n))!=0){}
 #endif
+#if KIIKO_BOARD_METALIO47
+        else {
+            size_t utf8_mb = 0, utf8_bad = 0;
+            for (size_t i = 0; i < n && i < READ_BLOCK;) {
+                uint32_t cp; size_t k = utf8_one(r->bytes + i, n - i, &cp);
+                if (k == 1 && r->bytes[i] >= 0x80) ++utf8_bad;
+                else if (k >= 2) ++utf8_mb;
+                i += k;
+            }
+            if (utf8_bad > 0 && !(utf8_mb > 0 && utf8_mb >= utf8_bad * 4)) b->gbk = true;
+        }
+#else
         else for (size_t i = 0; i < n && i < READ_BLOCK;) {
             uint32_t cp; size_t k = utf8_one(r->bytes + i, n - i, &cp);
             if (k == 1 && r->bytes[i] >= 0x80) { b->gbk = true; break; } i += k;
         }
+#endif
     }
     if (!err) err = index_book(r, b);
     if (!err) txt_cache_save(path, b);

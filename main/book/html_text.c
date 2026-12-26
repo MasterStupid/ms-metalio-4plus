@@ -541,6 +541,24 @@ static size_t entity(const char* s, size_t len, uint32_t* cp) {
     if (end >= len || end > 32 || s[end] != ';') return 0;
     static const struct { const char* name; uint32_t cp; } names[] = {
         {"amp", '&'}, {"lt", '<'}, {"gt", '>'}, {"quot", '"'}, {"apos", '\''}, {"nbsp", ' '},
+#if KIIKO_BOARD_METALIO47
+        {"Agrave", 0x00C0}, {"Aacute", 0x00C1}, {"Acirc", 0x00C2}, {"Atilde", 0x00C3},
+        {"Egrave", 0x00C8}, {"Eacute", 0x00C9}, {"Ecirc", 0x00CA},
+        {"Igrave", 0x00CC}, {"Iacute", 0x00CD},
+        {"Ograve", 0x00D2}, {"Oacute", 0x00D3}, {"Ocirc", 0x00D4}, {"Otilde", 0x00D5},
+        {"Ugrave", 0x00D9}, {"Uacute", 0x00DA}, {"Yacute", 0x00DD},
+        {"agrave", 0x00E0}, {"aacute", 0x00E1}, {"acirc", 0x00E2}, {"atilde", 0x00E3},
+        {"egrave", 0x00E8}, {"eacute", 0x00E9}, {"ecirc", 0x00EA},
+        {"igrave", 0x00EC}, {"iacute", 0x00ED},
+        {"ograve", 0x00F2}, {"oacute", 0x00F3}, {"ocirc", 0x00F4}, {"otilde", 0x00F5},
+        {"ugrave", 0x00F9}, {"uacute", 0x00FA}, {"yacute", 0x00FD},
+        {"Abreve", 0x0102}, {"abreve", 0x0103}, {"Dstrok", 0x0110}, {"dstrok", 0x0111},
+        {"ndash", 0x2013}, {"mdash", 0x2014}, {"lsquo", 0x2018}, {"rsquo", 0x2019},
+        {"ldquo", 0x201C}, {"rdquo", 0x201D}, {"hellip", 0x2026}, {"laquo", 0x00AB},
+        {"raquo", 0x00BB}, {"bull", 0x2022}, {"middot", 0x00B7}, {"copy", 0x00A9},
+        {"reg", 0x00AE}, {"trade", 0x2122}, {"deg", 0x00B0}, {"times", 0x00D7},
+        {"divide", 0x00F7}, {"ensp", ' '}, {"emsp", ' '}, {"thinsp", ' '},
+#endif
     };
     if (end > 2 && s[1] == '#') {
         size_t i = 2;

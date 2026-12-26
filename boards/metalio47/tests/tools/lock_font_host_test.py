@@ -51,14 +51,15 @@ static int mock_stat(const char *path,struct stat *st){
 static bool pico_boot_recovery(void){return recovery;}
 static const char *app_settings_system_font_path(void){return chosen;}
 static const char *app_settings_font_path(void){return reader;}
-static const char *app_settings_fonts_dir(void){return "/absent/fonts";}
+static const char *app_settings_fonts_dir(void){return "/sdcard/fonts";}
 static bool ttf_font_ready(void){return true;}
 static const char *ttf_font_path(void){return active;}
 static bool ttf_font_is_builtin(void){return !strcmp(active,"builtin");}
 static bool ttf_font_path_is_builtin(const char *path){return !*path||!strcmp(path,"builtin");}
-static int ttf_font_count(void){return 0;}
-static void ttf_font_scan(void){}
-static const ttf_font_item_t *ttf_font_item(int index){(void)index;return NULL;}
+static __attribute__((unused)) int ttf_font_count(void){return 1;}
+static __attribute__((unused)) void ttf_font_scan(void){}
+static __attribute__((unused)) const ttf_font_item_t *ttf_font_item(int index){static const ttf_font_item_t hi={"/sdcard/fonts/Hei.ttf"};return index==0?&hi:NULL;}
+static __attribute__((unused)) const char *unused_fonts_dir_ref(void){return app_settings_fonts_dir();}
 static int ttf_font_open(const char *path){++opens;if(!strcmp(path,corrupt)){active[0]=0;return ESP_ERR_INVALID_RESPONSE;}
  if(!strcmp(path,reader)&&transient_failures){--transient_failures;strcpy(active,"builtin");return -1;}
  if(!strcmp(path,missing)){active[0]=0;return -1;}snprintf(active,sizeof(active),"%s",path);return ESP_OK;}

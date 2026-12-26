@@ -17,7 +17,7 @@
       <a class="brand" href="#top">
         <span class="brand-mark">M</span>
         <span>Mstupid</span>
-        <span id="navVersionPill" class="pill dark">v0.3.1</span>
+        <span id="navVersionPill" class="pill dark">v0.3.2</span>
       </a>
       <nav class="nav-links" aria-label="Điều hướng chính">
         <a href="#preview">Giao diện</a>
@@ -49,7 +49,7 @@
         </p>
         <div class="btn-group">
           <a class="btn primary" href="#flasher">Nạp Firmware qua USB</a>
-          <button id="btnOpenChangelog" class="btn" type="button">Xem Changelog v0.3.1</button>
+          <button id="btnOpenChangelog" class="btn" type="button">Xem Changelog v0.3.2</button>
           <a class="btn" href="https://github.com/MasterStupid/ms-metalio-4plus" target="_blank" rel="noopener">GitHub ↗</a>
         </div>
         <div class="spec-chips">
@@ -82,7 +82,7 @@
     <section id="features" class="section">
       <div class="section-head">
         <div>
-          <p class="section-eyebrow">Nâng cấp toàn diện v0.3.1</p>
+          <p class="section-eyebrow">Nâng cấp toàn diện v0.3.2</p>
           <h2>6 trụ cột tối ưu cho trải nghiệm đọc &amp; nghe</h2>
         </div>
         <a class="btn sm" href="./mstupid-s31-update.json" target="_blank" rel="noopener">OTA Manifest JSON ↗</a>
@@ -341,6 +341,13 @@
       <h3>Nhật ký phiên bản Mstupid</h3>
       <button id="btnCloseChangelog" class="btn sm" type="button">Đóng</button>
     </div>
+    <p><strong>v0.3.2 — Sửa triệt để lỗi chữ tiếng Việt có dấu chỉ hiện dấu không hiện chữ</strong></p>
+    <ul>
+      <li><strong>Sửa lỗi glyph ghép (composite) ghi đè bảng <code>loca</code></strong>: khắc phục triệt để lỗi khiến các chữ có dấu như <code>á, é, í, ó, ớ, ú, ứ, ý, à</code> trong các font <strong>Literata, Lora, Bitter, Noto Serif, DejaVu</strong> và font ngoài chỉ hiện mỗi dấu thanh mà mất chữ cái gốc.</li>
+      <li><strong>Sửa động cơ font biến thiên đa trục (<code>fvar</code>/<code>gvar</code>)</strong>: nhận diện đúng trục <code>wght</code> trên font đa trục (<code>Literata</code>, <code>Noto Serif</code>) và sửa đánh chỉ số điểm composite, giúp nét chữ và vị trí dấu tiếng Việt sắc nét ở mọi mức độ đậm.</li>
+      <li><strong>Tự động bù ký tự thiếu bằng Be Vietnam Pro</strong>: dù dùng font thẻ nhớ hoặc font nhúng trong EPUB thiếu chữ Việt, hệ thống tự bù từng ký tự từ font tích hợp trong Flash (0 byte PSRAM) và không tự tải font tiếng Trung có sẵn trên thẻ nhớ.</li>
+      <li><strong>Chuẩn hóa NFD→NFC toàn cục &amp; đọc EPUB/TXT ổn định hơn</strong>: xử lý mượt tên tệp/tiêu đề NFD từ macOS, giải mã thực thể HTML tiếng Việt (<code>&amp;aacute;</code>, <code>&amp;ecirc;</code>, <code>&amp;ocirc;</code>…) và bảo vệ tệp TXT UTF-8 khỏi bị nhận nhầm sang GBK.</li>
+    </ul>
     <p><strong>v0.3.1 — Lướt trang siêu mượt &amp; Vuốt từ dưới lên đóng sách như điện thoại</strong></p>
     <ul>
       <li><strong>Vuốt từ cạnh dưới lên để đóng sách</strong>: thêm thanh chỉ dẫn đáy kiểu điện thoại, vuốt nhẹ từ cạnh dưới (140px đáy) sẽ rung nhẹ, lưu tiến độ và đóng sách ngay về Trang chủ / Tủ sách; đồng thời thêm nút <strong>Đóng sách</strong> ngay trên thanh công cụ đọc.</li>

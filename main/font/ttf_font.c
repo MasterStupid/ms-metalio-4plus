@@ -22,6 +22,7 @@
 #include <dirent.h>
 #if KIIKO_BOARD_METALIO47
 #include <errno.h>
+#include "../book/vi_nfc.h"
 #include "online_font_names.h"
 #include "font_filename.h"
 #else
@@ -251,9 +252,12 @@ typedef struct {
     uint32_t f_file_gvar_len;
     uint32_t f_gvar_data_array_off;
     uint32_t* f_gvar_glyph_off;
-    int16_t f_shared_tuple[8];
+#define TTF_GVAR_MAX_AXES 4
+#define TTF_GVAR_MAX_SHARED_TUPLES 16
+    int16_t f_shared_tuple[TTF_GVAR_MAX_SHARED_TUPLES][TTF_GVAR_MAX_AXES];
     int f_shared_tuple_count;
     int f_gvar_axis_count;
+    int f_wght_axis;
     bool f_gvar_ready;
     glyph_entry_t* f_cache_buckets[TTF_CACHE_BUCKETS];
     glyph_entry_t* f_lru_head;
@@ -322,6 +326,7 @@ static int s_cur_index = TTF_FONT_SLOT_SYSTEM;
 #define shared_tuple_f2dot14 (s_cur->f_shared_tuple)
 #define shared_tuple_count (s_cur->f_shared_tuple_count)
 #define gvar_axis_count (s_cur->f_gvar_axis_count)
+#define wght_axis (s_cur->f_wght_axis)
 #define gvar_ready (s_cur->f_gvar_ready)
 #define cache_buckets (s_cur->f_cache_buckets)
 #define lru_head (s_cur->f_lru_head)
@@ -963,23 +968,68 @@ static float norm_wght(void) {
     return (float)(w - wght_def) / (float)(wght_max - wght_def);
 }
 
-static float tuple_scalar(float peak, float start, float end, bool intermediate) {
-    float n = norm_wght();
+static float tuple_axis_scalar(
+    float coord, float peak, float start, float end, bool intermediate
+) {
+    if (peak == 0.0f) return 1.0f;
     if (intermediate) {
-        if (n < start || n > end) return 0.0f;
-        if (n == peak) return 1.0f;
-        if (n < peak) {
+        if (coord < start || coord > end) return 0.0f;
+        if (coord == peak) return 1.0f;
+        if (coord < peak) {
             if (peak == start) return 1.0f;
-            return (n - start) / (peak - start);
+            return (coord - start) / (peak - start);
         }
         if (peak == end) return 1.0f;
-        return (end - n) / (end - peak);
+        return (end - coord) / (end - peak);
     }
-    if (peak == 0.0f) return 1.0f;
-    if (n == peak) return 1.0f;
-    if (peak > 0.0f && (n < 0.0f || n > peak)) return 0.0f;
-    if (peak < 0.0f && (n > 0.0f || n < peak)) return 0.0f;
-    return n / peak;
+    if (coord == peak) return 1.0f;
+    if (peak > 0.0f && (coord <= 0.0f || coord > peak)) return 0.0f;
+    if (peak < 0.0f && (coord >= 0.0f || coord < peak)) return 0.0f;
+    return coord / peak;
+}
+
+static bool read_tuple_scalar(
+    const uint8_t** hp, const uint8_t* end, uint16_t ti, float* out_scalar
+) {
+    int axes = gvar_axis_count;
+    if (axes < 1 || axes > TTF_GVAR_MAX_AXES) return false;
+    float peak[TTF_GVAR_MAX_AXES];
+    float start[TTF_GVAR_MAX_AXES];
+    float endc[TTF_GVAR_MAX_AXES];
+    bool intermediate = (ti & 0x4000) != 0;
+    if (ti & 0x8000) {
+        if (*hp + (size_t)axes * 2 > end) return false;
+        for (int a = 0; a < axes; a++) {
+            peak[a] = f2dot14((int16_t)be16(*hp + (size_t)a * 2));
+        }
+        *hp += (size_t)axes * 2;
+    } else {
+        int idx = ti & 0x0FFF;
+        if (idx >= shared_tuple_count) return false;
+        for (int a = 0; a < axes; a++) {
+            peak[a] = f2dot14(shared_tuple_f2dot14[idx][a]);
+        }
+    }
+    if (intermediate) {
+        if (*hp + (size_t)axes * 4 > end) return false;
+        for (int a = 0; a < axes; a++) {
+            start[a] = f2dot14((int16_t)be16(*hp + (size_t)a * 2));
+            endc[a] = f2dot14((int16_t)be16(*hp + (size_t)(axes + a) * 2));
+        }
+        *hp += (size_t)axes * 4;
+    }
+    float nw = norm_wght();
+    float scalar = 1.0f;
+    for (int a = 0; a < axes; a++) {
+        float coord = (a == wght_axis) ? nw : 0.0f;
+        scalar *= tuple_axis_scalar(
+            coord, peak[a], intermediate ? start[a] : 0.0f,
+            intermediate ? endc[a] : 0.0f, intermediate
+        );
+        if (scalar == 0.0f) break;
+    }
+    *out_scalar = scalar;
+    return true;
 }
 
 static bool read_packed_points(
@@ -1267,24 +1317,8 @@ static bool apply_gvar_deltas(
         if (hp + 4 > end) return false;
         uint16_t ti = be16(hp + 2);
         hp += 4;
-        float peak = 0.0f, start = 0.0f, endc = 0.0f;
-        bool intermediate = (ti & 0x4000) != 0;
-        if (ti & 0x8000) {
-            if (hp + 2 > end) return false;
-            peak = f2dot14((int16_t)be16(hp));
-            hp += 2;
-        } else {
-            int idx = ti & 0x0FFF;
-            if (idx >= shared_tuple_count) return false;
-            peak = f2dot14(shared_tuple_f2dot14[idx]);
-        }
-        if (intermediate) {
-            if (hp + 4 > end) return false;
-            start = f2dot14((int16_t)be16(hp));
-            endc = f2dot14((int16_t)be16(hp + 2));
-            hp += 4;
-        }
-        float scalar = tuple_scalar(peak, start, endc, intermediate);
+        float scalar = 0.0f;
+        if (!read_tuple_scalar(&hp, end, ti, &scalar)) return false;
         int pn = -1;
         if (ti & 0x2000) {
             if (!read_packed_points(&sp, end, pts, &pn)) return false;
@@ -1392,6 +1426,7 @@ static bool apply_gvar_composite(uint8_t* blob, uint32_t len, int gid) {
     typedef struct {
         size_t arg_off;
         bool words;
+        bool xy_values;
         int16_t x;
         int16_t y;
     } comp_t;
@@ -1403,6 +1438,7 @@ static bool apply_gvar_composite(uint8_t* blob, uint32_t len, int gid) {
         p += 4;
         comps[ncomp].arg_off = p;
         comps[ncomp].words = (flags & 1) != 0;
+        comps[ncomp].xy_values = (flags & 2) != 0;
         if (flags & 1) {
             if (p + 4 > len) break;
             comps[ncomp].x = (int16_t)be16(blob + p);
@@ -1422,8 +1458,9 @@ static bool apply_gvar_composite(uint8_t* blob, uint32_t len, int gid) {
     }
     if (ncomp == 0) return true;
 
-    // 复合 gvar 点序：4 个幻影点 + 每分量 4 点，前两个是原点 x/y。
-    int n_var = 4 + 4 * ncomp;
+    // OpenType gvar 复合字形点数：每分量 1 点（索引 0..ncomp-1）+ 4 个幻影点。
+    // OpenType gvar composite point order: 1 point per component (0..ncomp-1) plus 4 phantom points.
+    int n_var = ncomp + 4;
     const uint8_t* data = slice;
     uint32_t data_len = b - a;
     if (data_len < 4) return true;
@@ -1449,24 +1486,8 @@ static bool apply_gvar_composite(uint8_t* blob, uint32_t len, int gid) {
         if (hp + 4 > end) break;
         uint16_t ti = be16(hp + 2);
         hp += 4;
-        float peak = 0.0f, start = 0.0f, endc = 0.0f;
-        bool intermediate = (ti & 0x4000) != 0;
-        if (ti & 0x8000) {
-            if (hp + 2 > end) break;
-            peak = f2dot14((int16_t)be16(hp));
-            hp += 2;
-        } else {
-            int idx = ti & 0x0FFF;
-            if (idx >= shared_tuple_count) break;
-            peak = f2dot14(shared_tuple_f2dot14[idx]);
-        }
-        if (intermediate) {
-            if (hp + 4 > end) break;
-            start = f2dot14((int16_t)be16(hp));
-            endc = f2dot14((int16_t)be16(hp + 2));
-            hp += 4;
-        }
-        float scalar = tuple_scalar(peak, start, endc, intermediate);
+        float scalar = 0.0f;
+        if (!read_tuple_scalar(&hp, end, ti, &scalar)) break;
         int pn = -1;
         if (ti & 0x2000) {
             if (!read_packed_points(&sp, end, pts, &pn)) break;
@@ -1481,27 +1502,32 @@ static bool apply_gvar_composite(uint8_t* blob, uint32_t len, int gid) {
         if (scalar == 0.0f) continue;
 
         if (pn < 0) {
-            for (int i = 0; i < ncomp; i++) {
-                int pi = 4 + 4 * i;
-                if (pi < delta_n) cdx[i] += (float)xdel[pi] * scalar;
-                if (pi + 1 < delta_n) cdy[i] += (float)ydel[pi] * scalar;
+            for (int i = 0; i < ncomp && i < delta_n; i++) {
+                cdx[i] += (float)xdel[i] * scalar;
+                cdy[i] += (float)ydel[i] * scalar;
             }
         } else {
             for (int i = 0; i < pn; i++) {
                 int pi = pts[i];
-                if (pi < 4) continue;
-                int ci = (pi - 4) / 4;
-                int which = (pi - 4) % 4;
-                if (ci < 0 || ci >= ncomp) continue;
-                if (which == 0) cdx[ci] += (float)xdel[i] * scalar;
-                if (which == 1) cdy[ci] += (float)ydel[i] * scalar;
+                if (pi >= 0 && pi < ncomp) {
+                    cdx[pi] += (float)xdel[i] * scalar;
+                    cdy[pi] += (float)ydel[i] * scalar;
+                }
             }
         }
     }
 
+    int16_t min_dx = 0, max_dx = 0, min_dy = 0, max_dy = 0;
     for (int i = 0; i < ncomp; i++) {
-        int16_t nx = (int16_t)lroundf((float)comps[i].x + cdx[i]);
-        int16_t ny = (int16_t)lroundf((float)comps[i].y + cdy[i]);
+        if (!comps[i].xy_values) continue;
+        int16_t dxi = (int16_t)lroundf(cdx[i]);
+        int16_t dyi = (int16_t)lroundf(cdy[i]);
+        if (dxi < min_dx) min_dx = dxi;
+        if (dxi > max_dx) max_dx = dxi;
+        if (dyi < min_dy) min_dy = dyi;
+        if (dyi > max_dy) max_dy = dyi;
+        int16_t nx = (int16_t)(comps[i].x + dxi);
+        int16_t ny = (int16_t)(comps[i].y + dyi);
         uint8_t* arg = blob + comps[i].arg_off;
         if (comps[i].words) {
             put_be16(arg, (uint16_t)nx);
@@ -1514,6 +1540,12 @@ static bool apply_gvar_composite(uint8_t* blob, uint32_t len, int gid) {
             arg[0] = (uint8_t)nx;
             arg[1] = (uint8_t)ny;
         }
+    }
+    if (len >= 10 && (min_dx || max_dx || min_dy || max_dy)) {
+        put_be16(blob + 2, (uint16_t)((int16_t)be16(blob + 2) + min_dx));
+        put_be16(blob + 4, (uint16_t)((int16_t)be16(blob + 4) + min_dy));
+        put_be16(blob + 6, (uint16_t)((int16_t)be16(blob + 6) + max_dx));
+        put_be16(blob + 8, (uint16_t)((int16_t)be16(blob + 8) + max_dy));
     }
     return true;
 }
@@ -1545,6 +1577,7 @@ static void reset_variation(void) {
     gvar_data_array_off = 0;
     shared_tuple_count = 0;
     gvar_axis_count = 0;
+    wght_axis = 0;
     wght_min = TTF_WGHT_MIN;
     wght_def = TTF_WGHT_DEF;
     wght_max = TTF_WGHT_MAX;
@@ -1566,15 +1599,23 @@ static bool load_variation(const uint8_t* header, size_t header_len) {
     uint16_t axis_off = be16(fvar + 4);
     uint16_t axis_n = be16(fvar + 8);
     uint16_t axis_sz = be16(fvar + 10);
-    if (axis_n < 1 || axis_sz < 20) return false;
+    if (axis_n < 1 || axis_n > TTF_GVAR_MAX_AXES || axis_sz < 20) return false;
+    int found_wght = -1;
     uint8_t axis[20];
-    if (!file_read_at(fvar_off + axis_off, axis, 20)) return false;
-    if (memcmp(axis, "wght", 4) != 0) {
-        ESP_LOGW(TAG, "first axis is not wght");
+    for (uint16_t a = 0; a < axis_n; a++) {
+        if (!file_read_at(fvar_off + axis_off + (uint32_t)a * axis_sz, axis, 20)) return false;
+        if (memcmp(axis, "wght", 4) == 0) {
+            found_wght = (int)a;
+            wght_min = (int)lroundf((float)((int32_t)be32(axis + 4)) / 65536.0f);
+            wght_def = (int)lroundf((float)((int32_t)be32(axis + 8)) / 65536.0f);
+            wght_max = (int)lroundf((float)((int32_t)be32(axis + 12)) / 65536.0f);
+            break;
+        }
     }
-    wght_min = (int)lroundf((float)((int32_t)be32(axis + 4)) / 65536.0f);
-    wght_def = (int)lroundf((float)((int32_t)be32(axis + 8)) / 65536.0f);
-    wght_max = (int)lroundf((float)((int32_t)be32(axis + 12)) / 65536.0f);
+    if (found_wght < 0) {
+        ESP_LOGW(TAG, "no wght axis in fvar, weight locked to default");
+        return false;
+    }
 
     uint8_t gh[20];
     if (!file_read_at(gvar_off, gh, sizeof(gh))) return false;
@@ -1585,18 +1626,23 @@ static bool load_variation(const uint8_t* header, size_t header_len) {
     uint16_t flags = be16(gh + 14);
     gvar_data_array_off = be32(gh + 16);
     const bool gvar_long = (flags & 1u) != 0;
-    if (gc != (uint16_t)num_glyphs || gvar_axis_count < 1) {
-        ESP_LOGW(TAG, "gvar header mismatch gc=%u flags=%u", gc, flags);
+    if (gc != (uint16_t)num_glyphs || gvar_axis_count != (int)axis_n
+        || gvar_axis_count < 1 || gvar_axis_count > TTF_GVAR_MAX_AXES
+        || shared_tuple_count > TTF_GVAR_MAX_SHARED_TUPLES) {
+        ESP_LOGW(TAG, "gvar header mismatch gc=%u axes=%d tuples=%d", gc, gvar_axis_count, shared_tuple_count);
         return false;
     }
-    if (shared_tuple_count > 8) shared_tuple_count = 8;
     if (shared_tuple_count > 0) {
-        uint8_t st[16];
-        if (!file_read_at(gvar_off + shared_off, st, (size_t)shared_tuple_count * 2)) {
+        uint8_t st[TTF_GVAR_MAX_SHARED_TUPLES * TTF_GVAR_MAX_AXES * 2];
+        size_t st_bytes = (size_t)shared_tuple_count * (size_t)gvar_axis_count * 2u;
+        if (!file_read_at(gvar_off + shared_off, st, st_bytes)) {
             return false;
         }
         for (int i = 0; i < shared_tuple_count; i++) {
-            shared_tuple_f2dot14[i] = (int16_t)be16(st + i * 2);
+            for (int a = 0; a < gvar_axis_count; a++) {
+                size_t idx = ((size_t)i * (size_t)gvar_axis_count + (size_t)a) * 2u;
+                shared_tuple_f2dot14[i][a] = (int16_t)be16(st + idx);
+            }
         }
     }
     gvar_glyph_off = heap_caps_malloc(
@@ -1621,16 +1667,19 @@ static bool load_variation(const uint8_t* header, size_t header_len) {
         }
     }
     file_gvar_off = gvar_off;
+    wght_axis = found_wght;
     gvar_ready = true;
-    current_weight = 400;
+    current_weight = clamp_weight(400);
     ESP_LOGI(
-        TAG, "gvar wght %d..%d def %d, %d shared tuples",
-        wght_min, wght_max, wght_def, shared_tuple_count
+        TAG, "gvar wght axis=%d %d..%d def %d, %d axes, %d shared tuples",
+        wght_axis, wght_min, wght_max, wght_def, gvar_axis_count, shared_tuple_count
     );
     return true;
 }
 
 // 把当前字形及其复合引用从 SD 填进工作字体的 glyf 窗口，并改写 loca。
+// 先收集全部复合依赖并按 gid 升序排列后再打包：防止相邻 gid（如 a 与 á）回写
+// work_loca[gid+1] 时覆盖同一树内已打包的字形偏移，导致只剩重音符号、字母消失。
 static bool pack_glyph_tree(int root_gid) {
     // CFF 字形由 stb 直接从 CFF 表取，没有 glyf 可打包。
     // CFF outlines come straight out of the CFF table, so there is no glyf run to pack.
@@ -1645,6 +1694,40 @@ static bool pack_glyph_tree(int root_gid) {
     tree[tree_n++] = root_gid;
 
     uint8_t* arena = font_data + work_glyf_off;
+    // Phase 1: discover full composite dependency closure before writing work_loca.
+    for (int i = 0; i < tree_n; i++) {
+        int gid = tree[i];
+        uint32_t len = file_glyph_len(gid);
+        if (len < 10) continue;
+        uint8_t hdr[2];
+        if (!file_read_at(file_glyf_off + file_glyph_off(gid), hdr, sizeof(hdr))) {
+            return false;
+        }
+        if ((int16_t)be16(hdr) >= 0) continue;
+        if (len > TTF_GLYF_ARENA) {
+            ESP_LOGE(TAG, "glyf arena overflow gid=%d len=%u", gid, (unsigned)len);
+            return false;
+        }
+        if (!file_read_at(file_glyf_off + file_glyph_off(gid), arena, len)) {
+            return false;
+        }
+        if (!enqueue_composite_children(arena, len, tree, &tree_n)) {
+            return false;
+        }
+    }
+
+    // Phase 2: sort ascending so set_work_loca(gid + 1, next) matches the adjacent entry's start.
+    for (int i = 1; i < tree_n; i++) {
+        int key = tree[i];
+        int j = i - 1;
+        while (j >= 0 && tree[j] > key) {
+            tree[j + 1] = tree[j];
+            j--;
+        }
+        tree[j + 1] = key;
+    }
+
+    // Phase 3: pack strictly ascending into arena and update work_loca without collisions.
     uint32_t packed = 0;
     for (int i = 0; i < tree_n; i++) {
         int gid = tree[i];
@@ -1670,11 +1753,8 @@ static bool pack_glyph_tree(int root_gid) {
         set_work_loca(gid, packed);
         packed += used;
         packed = (packed + 3u) & ~3u;
-        if (packed > TTF_GLYF_ARENA) return false;
+        if (packed > TTF_GLYF_ARENA || (!loca_long && packed > 131070u)) return false;
         set_work_loca(gid + 1, packed);
-        if (used >= 2 && !enqueue_composite_children(blob, used, tree, &tree_n)) {
-            return false;
-        }
     }
     packed_root = root_gid;
     packed_weight = current_weight;
@@ -1824,6 +1904,45 @@ static uint32_t decode_utf8(const char** cursor) {
     *cursor += 1;
     return 0xFFFD;
 }
+
+#if KIIKO_BOARD_METALIO47
+static uint32_t decode_utf8_text(const char** cursor) {
+    uint32_t cp = decode_utf8(cursor);
+    while (**cursor != '\0') {
+        const char* peek = *cursor;
+        uint32_t next = decode_utf8(&peek);
+        if (!vi_nfc_is_mark(next)) break;
+        uint32_t composed = vi_nfc_compose(cp, next);
+        if (!composed) break;
+        cp = composed;
+        *cursor = peek;
+    }
+    return cp;
+}
+
+static uint32_t decode_utf8_bounded(const char** cursor, const char* end) {
+    uint32_t cp = decode_utf8(cursor);
+    while (*cursor < end && **cursor != '\0') {
+        const char* peek = *cursor;
+        uint32_t next = decode_utf8(&peek);
+        if (peek > end || !vi_nfc_is_mark(next)) break;
+        uint32_t composed = vi_nfc_compose(cp, next);
+        if (!composed) break;
+        cp = composed;
+        *cursor = peek;
+    }
+    return cp;
+}
+#else
+static inline uint32_t decode_utf8_text(const char** cursor) {
+    return decode_utf8(cursor);
+}
+
+static inline uint32_t decode_utf8_bounded(const char** cursor, const char* end) {
+    (void)end;
+    return decode_utf8(cursor);
+}
+#endif
 
 static int clamp_size(int size) {
     return size == TTF_SIZE_LARGE ? TTF_SIZE_LARGE : TTF_SIZE_SMALL;
@@ -1994,13 +2113,44 @@ static glyph_entry_t* cache_lookup(uint32_t codepoint, int size) {
     return NULL;
 }
 
+#if KIIKO_BOARD_METALIO47
+static stbtt_fontinfo s_vi_fallback_info;
+static bool s_vi_fallback_attempted;
+static bool s_vi_fallback_ready;
+
+static bool ensure_vi_fallback(void) {
+    if (s_vi_fallback_attempted) return s_vi_fallback_ready;
+    s_vi_fallback_attempted = true;
+    int off = stbtt_GetFontOffsetForIndex(builtin_ttf_start, 0);
+    s_vi_fallback_ready = off >= 0 && stbtt_InitFont(&s_vi_fallback_info, builtin_ttf_start, off);
+    return s_vi_fallback_ready;
+}
+
+static int vi_fallback_gid(uint32_t codepoint) {
+    if (codepoint == 0 || !ensure_vi_fallback()) return 0;
+    return stbtt_FindGlyphIndex(&s_vi_fallback_info, (int)codepoint);
+}
+#endif
+
 static glyph_entry_t* rasterize_glyph(uint32_t codepoint, int pixel_height) {
     int gid = stbtt_FindGlyphIndex(&font_info, (int)codepoint);
+    const stbtt_fontinfo* active_info = &font_info;
+#if KIIKO_BOARD_METALIO47
+    if (gid == 0 && codepoint != 0 && !(s_cur_index == TTF_FONT_SLOT_SYSTEM && ttf_font_is_builtin())) {
+        int fb_gid = vi_fallback_gid(codepoint);
+        if (fb_gid != 0) {
+            gid = fb_gid;
+            active_info = &s_vi_fallback_info;
+        }
+    }
+    if (active_info == &font_info && !pack_glyph_tree(gid)) return NULL;
+#else
     if (!pack_glyph_tree(gid)) return NULL;
+#endif
 
-    float scale = stbtt_ScaleForPixelHeight(&font_info, (float)pixel_height);
+    float scale = stbtt_ScaleForPixelHeight(active_info, (float)pixel_height);
     int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
-    stbtt_GetGlyphBitmapBox(&font_info, gid, scale, scale, &x0, &y0, &x1, &y1);
+    stbtt_GetGlyphBitmapBox(active_info, gid, scale, scale, &x0, &y0, &x1, &y1);
 
     int width = x1 - x0;
     int height = y1 - y0;
@@ -2029,7 +2179,7 @@ static glyph_entry_t* rasterize_glyph(uint32_t codepoint, int pixel_height) {
             return NULL;
         }
         stbtt_MakeGlyphBitmap(
-            &font_info, entry->bitmap, width, height, width, scale, scale, gid
+            active_info, entry->bitmap, width, height, width, scale, scale, gid
         );
     }
 
@@ -2057,7 +2207,7 @@ static glyph_entry_t* rasterize_glyph(uint32_t codepoint, int pixel_height) {
     }
     int advance = 0;
     int lsb = 0;
-    stbtt_GetGlyphHMetrics(&font_info, gid, &advance, &lsb);
+    stbtt_GetGlyphHMetrics(active_info, gid, &advance, &lsb);
 
     entry->codepoint = codepoint;
     entry->size = (uint8_t)pixel_height;
@@ -2173,7 +2323,7 @@ static void warm_text_io(int pixel_height, const char* text, const char* end) {
     int seen = 0;
     pixel_height = clamp_px(pixel_height);
     while (cursor < end && *cursor != '\0' && seen < TTF_GATHER_MAX) {
-        uint32_t cp = decode_utf8(&cursor);
+        uint32_t cp = decode_utf8_bounded(&cursor, end);
         if (cp == 0) break;
         bool dup = false;
         for (int i = 0; i < seen; i++) {
@@ -2201,19 +2351,29 @@ static void warm_text_io(int pixel_height, const char* text, const char* end) {
 
 static int measure_width(int pixel_height, const char* text) {
     int width = 0;
-    float scale = stbtt_ScaleForPixelHeight(&font_info, (float)pixel_height);
     const char* cursor = text;
     while (*cursor != '\0') {
         run_apply((size_t)(cursor - text));
-        uint32_t cp = decode_utf8(&cursor);
+        uint32_t cp = decode_utf8_text(&cursor);
         const glyph_entry_t* glyph = cache_lookup(cp, pixel_height);
         if (glyph != NULL) {
             width += glyph->advance_x;
         } else {
             // 排版只需字宽；实际绘制时才读取轮廓并生成位图。/ Layout needs advances only; drawing loads outlines and rasterizes.
             int advance = 0, lsb = 0;
+            const stbtt_fontinfo* active_info = &font_info;
             int gid = stbtt_FindGlyphIndex(&font_info, (int)cp);
-            stbtt_GetGlyphHMetrics(&font_info, gid, &advance, &lsb);
+#if KIIKO_BOARD_METALIO47
+            if (gid == 0 && cp != 0 && !(s_cur_index == TTF_FONT_SLOT_SYSTEM && ttf_font_is_builtin())) {
+                int fb_gid = vi_fallback_gid(cp);
+                if (fb_gid != 0) {
+                    gid = fb_gid;
+                    active_info = &s_vi_fallback_info;
+                }
+            }
+#endif
+            float scale = stbtt_ScaleForPixelHeight(active_info, (float)pixel_height);
+            stbtt_GetGlyphHMetrics(active_info, gid, &advance, &lsb);
             width += (int)lroundf(advance * scale);
         }
     }
@@ -2233,7 +2393,7 @@ bool ttf_font_has_text(const char *text) {
     const ttf_slot_t* sys = &s_slots[TTF_FONT_SLOT_SYSTEM];
     if (!sys->f_ready || !text) return false;
     while (*text) {
-        if (!stbtt_FindGlyphIndex(&sys->f_font_info, (int)decode_utf8(&text))) return false;
+        if (!stbtt_FindGlyphIndex(&sys->f_font_info, (int)decode_utf8_text(&text))) return false;
     }
     return true;
 }
@@ -2505,7 +2665,7 @@ bool ttf_font_slot_has_text(int slot, const char* text) {
     const ttf_slot_t* s = &s_slots[slot];
     if (!s->f_ready) return false;
     while (*text) {
-        if (!stbtt_FindGlyphIndex(&s->f_font_info, (int)decode_utf8(&text))) return false;
+        if (!stbtt_FindGlyphIndex(&s->f_font_info, (int)decode_utf8_text(&text))) return false;
     }
     return true;
 }
@@ -2781,7 +2941,7 @@ void ttf_measure_line_px(
         const char* cursor = text;
         while (*cursor != '\0') {
             run_apply((size_t)(cursor - text));
-            uint32_t cp = decode_utf8(&cursor);
+            uint32_t cp = decode_utf8_text(&cursor);
             const glyph_entry_t* glyph = get_glyph(cp, pixel_height);
             if (glyph == NULL) continue;
             if (glyph->top > max_above) max_above = glyph->top;
@@ -2802,13 +2962,23 @@ int ttf_text_left_bearing_px(int pixel_height, const char* text) {
     if (!font_ready || !text || !*text) return 0;
     pixel_height = clamp_px(pixel_height);
     const char *cursor = text;
-    uint32_t cp = decode_utf8(&cursor);
+    uint32_t cp = decode_utf8_text(&cursor);
     const glyph_entry_t *glyph = cache_lookup(cp, pixel_height);
     if (glyph) return glyph->left;
     int advance, lsb;
+    const stbtt_fontinfo *active_info = &font_info;
     int gid = stbtt_FindGlyphIndex(&font_info, (int)cp);
-    stbtt_GetGlyphHMetrics(&font_info, gid, &advance, &lsb);
-    return (int)floorf(lsb * stbtt_ScaleForPixelHeight(&font_info, (float)pixel_height));
+#if KIIKO_BOARD_METALIO47
+    if (gid == 0 && cp != 0 && !(s_cur_index == TTF_FONT_SLOT_SYSTEM && ttf_font_is_builtin())) {
+        int fb_gid = vi_fallback_gid(cp);
+        if (fb_gid != 0) {
+            gid = fb_gid;
+            active_info = &s_vi_fallback_info;
+        }
+    }
+#endif
+    stbtt_GetGlyphHMetrics(active_info, gid, &advance, &lsb);
+    return (int)floorf(lsb * stbtt_ScaleForPixelHeight(active_info, (float)pixel_height));
 }
 
 // 线性抗锯齿的中间灰在这块屏上偏亮。按 TTF_COVER_GAMMA 抬覆盖率，半透明边缘更深。
@@ -2850,7 +3020,7 @@ static int bionic_prefix_len(const char *p) {
     int count = 0;
     while (*p && count < 32) {
         const char *next = p;
-        uint32_t cp = decode_utf8(&next);
+        uint32_t cp = decode_utf8_text(&next);
         if (!bionic_is_letter(cp)) break;
         ++count;
         p = next;
@@ -2910,7 +3080,7 @@ void ttf_draw_text_px(
     while (*cursor != '\0') {
         run_apply((size_t)(cursor - text));
         const char *char_start = cursor;
-        uint32_t cp = decode_utf8(&cursor);
+        uint32_t cp = decode_utf8_text(&cursor);
         bool bold = false;
         if (s_bionic_focus) {
             if (bionic_is_letter(cp)) {
@@ -2934,7 +3104,7 @@ bool ttf_text_mask_px(uint8_t *mask, unsigned width, unsigned height, int x,
     warm_runs(pixel_height, text);
     const char *cursor = text;
     while (*cursor) {
-        const glyph_entry_t *glyph = get_glyph(decode_utf8(&cursor), pixel_height);
+        const glyph_entry_t *glyph = get_glyph(decode_utf8_text(&cursor), pixel_height);
         if (!glyph) return false;
         for (int gy = 0; glyph->bitmap && gy < glyph->height; ++gy) {
             int yy = baseline - glyph->top + gy;
@@ -2971,7 +3141,7 @@ void ttf_draw_text_px_spaced(
     while (*cursor != '\0') {
         run_apply((size_t)(cursor - text));
         const char *char_start = cursor;
-        uint32_t cp = decode_utf8(&cursor);
+        uint32_t cp = decode_utf8_text(&cursor);
         bool bold = false;
         if (s_bionic_focus) {
             if (bionic_is_letter(cp)) {
@@ -3156,7 +3326,7 @@ int ttf_draw_text_px_rotated(
     const char* cursor = text;
     while (*cursor != '\0') {
         run_apply((size_t)(cursor - text));
-        const glyph_entry_t* glyph = get_glyph(decode_utf8(&cursor), pixel_height);
+        const glyph_entry_t* glyph = get_glyph(decode_utf8_text(&cursor), pixel_height);
         if (glyph == NULL) continue;
         blit_rotated(framebuffer, x, y, cell, pixel_height, baseline, glyph, fg, bg);
         cell += glyph->advance_x;
@@ -3194,7 +3364,7 @@ int ttf_draw_text_px_vertical(
     bool in_centered_run = false;
     while (*cursor != '\0') {
         run_apply((size_t)(cursor - text));
-        uint32_t cp = decode_utf8(&cursor);
+        uint32_t cp = decode_utf8_text(&cursor);
         uint32_t draw_cp = cp;
         bool rotate = false;
         const glyph_entry_t* glyph = vertical_glyph_for(cp, pixel_height, &draw_cp, &rotate);
@@ -3217,7 +3387,7 @@ int ttf_draw_text_px_vertical(
             int ink_right = glyph->left + glyph->width;
             const char* scan = cursor;
             while (*scan != '\0') {
-                uint32_t next_cp = decode_utf8(&scan);
+                uint32_t next_cp = decode_utf8_text(&scan);
                 const glyph_entry_t* next = get_glyph(next_cp, pixel_height);
                 if (next == NULL || next->width <= 0 || !vertical_centered_cp(next_cp)) break;
                 if (next->left < ink_left) ink_left = next->left;
@@ -3259,7 +3429,7 @@ int ttf_vertical_text_height_px(int pixel_height, const char* text, int tracking
     int total = 0;
     const char* cursor = text;
     while (*cursor != '\0') {
-        const glyph_entry_t* glyph = get_glyph(decode_utf8(&cursor), pixel_height);
+        const glyph_entry_t* glyph = get_glyph(decode_utf8_text(&cursor), pixel_height);
         if (glyph == NULL) continue;
         total += glyph->advance_x;
         if (*cursor != '\0') total += tracking_px;
@@ -3281,7 +3451,7 @@ void ttf_draw_text_px_fitted(
     uint32_t previous = 0;
     while (*cursor) {
         run_apply((size_t)(cursor - text));
-        uint32_t cp = decode_utf8(&cursor);
+        uint32_t cp = decode_utf8_text(&cursor);
         if (cp >= 0x2e80 && cp <= 0xffef) cjk_text = true;
         if (glyph_count && (cjk_spacing_point(previous) || cjk_spacing_point(cp))) ++cjk_gaps;
         if (cp == ' ' || cp == '\t') {
@@ -3318,7 +3488,7 @@ void ttf_draw_text_px_fitted(
     while (*cursor) {
         run_apply((size_t)(cursor - text));
         const char *char_start = cursor;
-        uint32_t cp = decode_utf8(&cursor);
+        uint32_t cp = decode_utf8_text(&cursor);
         bool bold = false;
         if (s_bionic_focus) {
             if (bionic_is_letter(cp)) {
@@ -3331,7 +3501,7 @@ void ttf_draw_text_px_fitted(
         if (glyph) cursor_x += glyph->advance_x;
         if (*cursor) {
             const char* peek = cursor;
-            uint32_t next = decode_utf8(&peek);
+            uint32_t next = decode_utf8_text(&peek);
             cursor_x += tracking_px;
             if (word_justify) {
                 if (cp == ' ' || cp == '\t') {
@@ -3370,7 +3540,7 @@ void ttf_draw_text_px_bw(
     const char* cursor = text;
     while (*cursor != '\0') {
         run_apply((size_t)(cursor - text));
-        uint32_t cp = decode_utf8(&cursor);
+        uint32_t cp = decode_utf8_text(&cursor);
         const glyph_entry_t* glyph = get_glyph(cp, pixel_height);
         if (glyph == NULL) continue;
 

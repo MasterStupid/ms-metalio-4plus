@@ -136,7 +136,7 @@ def export(build, output, board):
         if '.github.io/' in raw_origin.lower():
             raw_origin = raw_origin.lower()
         ota_origin = raw_origin.rstrip('/') + '/'
-        ota_notes = os.environ.get('MSTUPID_OTA_NOTES', '').strip() or f"Mstupid {identity['version']} — Lướt trang siêu mượt (~260ms, chạm/vuốt tức thì), vuốt từ dưới lên đóng sách như điện thoại & nút Đóng sách trên thanh công cụ"
+        ota_notes = os.environ.get('MSTUPID_OTA_NOTES', '').strip() or f"Mstupid {identity['version']} — Sửa triệt để lỗi chữ tiếng Việt có dấu chỉ hiện dấu không hiện chữ (Literata/Lora/Bitter/Noto Serif/font ngoài), tự bù ký tự thiếu bằng Be Vietnam Pro, chuẩn NFD→NFC & thực thể HTML"
         ota_feed = {
             'schema': 1,
             'version': identity['version'],
