@@ -4,192 +4,353 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f5f0">
-  <meta name="description" content="Mstupid Web Flasher cho máy đọc sách Metalio E-Ink 4 Plus (ESP32-S31) — nạp firmware, đọc thông tin chip và xem serial log trực tiếp trên Chrome/Edge.">
-  <title>Mstupid · Web Flasher (Metalio E-Ink 4 Plus / ESP32-S31)</title>
+  <meta name="description" content="Mstupid v0.3 — Firmware Tiếng Việt độc lập cho máy đọc sách Metalio E-Ink 4 Plus (ESP32-S31): nghe nhạc MP3/WAV & Bluetooth BH1098G, 4 giao diện Trang chủ, Night Mode, Focus Bionic, Lịch Âm VN & Kho Game E-Ink.">
+  <title>Mstupid · Firmware Tiếng Việt &amp; Web Flasher cho Metalio E-Ink 4 Plus</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <div class="page">
-    <header class="hero">
-      <div class="hero-top">
-        <span class="badge">ESP32-S31 · WebSerial</span>
-        <span id="browserStatus" class="status-pill">Đang kiểm tra trình duyệt…</span>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top">
+        <span class="brand-mark">M</span>
+        <span>Mstupid</span>
+        <span id="navVersionPill" class="pill dark">v0.3.0</span>
+      </a>
+      <nav class="nav-links" aria-label="Điều hướng chính">
+        <a href="#preview">Giao diện</a>
+        <a href="#features">Tính năng</a>
+        <a href="#flasher">Nạp USB</a>
+        <a href="#faq">Hướng dẫn</a>
+      </nav>
+      <div class="nav-right">
+        <span id="browserStatus" class="status-pill">Đang kiểm tra…</span>
+        <a class="btn primary sm" href="#flasher">Nạp USB ngay</a>
       </div>
-      <h1>Mstupid Web Flasher</h1>
-      <p class="subtitle">
-        Nạp firmware độc lập <strong>Mstupid</strong>, kiểm tra thông số phần cứng và xem Serial Log cho
-        <strong>Metalio E-Ink 4 Plus (V1.5 · 16 MB Flash · E0470A14-AF)</strong> ngay trên trình duyệt Chrome / Edge / Brave.
-      </p>
-      <div class="hero-links">
-        <a href="https://github.com/MasterStupid/ms-metalio-4plus" target="_blank" rel="noopener">GitHub Repo ↗</a>
-        <a href="https://github.com/MasterStupid/ms-metalio-4plus/releases" target="_blank" rel="noopener">Releases ↗</a>
-        <a href="./mstupid-s31-update.json" target="_blank" rel="noopener">OTA Manifest ↗</a>
-        <a href="./THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">Third-Party Notices</a>
-      </div>
-    </header>
+    </div>
+  </header>
 
-    <section class="card notice-card">
-      <h2>Chuẩn bị trước khi nạp</h2>
-      <ol class="steps-list">
-        <li>Dùng cáp <strong>USB-C truyền dữ liệu</strong> cắm máy đọc sách vào máy tính (Chrome, Edge hoặc Brave bản desktop).</li>
-        <li>Nếu máy không tự vào chế độ nạp: giữ đồng thời phím <strong>AI + Nguồn</strong> khoảng <strong>3–5 giây</strong> để vào <strong>BOOT mode</strong>.</li>
-        <li><strong>Nên sao lưu flash 16 MB gốc</strong> bằng <code>esptool</code> trước khi cài lần đầu từ firmware khác.</li>
-      </ol>
+  <main id="top" class="wrap">
+    <!-- Hero + Interactive Metalio E-Ink Device Preview -->
+    <section id="preview" class="hero">
+      <div>
+        <div class="hero-eyebrow">
+          <span class="pill dark">Metalio E-Ink 4 Plus · ESP32-S31</span>
+          <span class="pill">WebSerial · Không cần cài phần mềm</span>
+        </div>
+        <h1>Đọc sách, Nghe nhạc &amp; Tiện ích Việt trên E-Ink.</h1>
+        <p class="hero-lead">
+          Firmware độc lập <strong>Mstupid</strong> tối ưu trọn vẹn cho người đọc Việt Nam:
+          trình phát nhạc <strong>MP3/WAV + Bluetooth BH1098G</strong>, <strong>4 mẫu Trang chủ</strong>,
+          <strong>Night Mode</strong>, <strong>Đọc tập trung Bionic</strong>, <strong>Lịch Âm Hoàng Lịch</strong>
+          và <strong>Kho Game E-Ink</strong> — nạp trực tiếp bằng cáp USB-C trên Chrome / Edge.
+        </p>
+        <div class="btn-group">
+          <a class="btn primary" href="#flasher">Nạp Firmware qua USB</a>
+          <button id="btnOpenChangelog" class="btn" type="button">Xem Changelog v0.3.0</button>
+          <a class="btn" href="https://github.com/MasterStupid/ms-metalio-4plus" target="_blank" rel="noopener">GitHub ↗</a>
+        </div>
+        <div class="spec-chips">
+          <span class="spec-chip">Be Vietnam Pro (0 lỗi dấu)</span>
+          <span class="spec-chip">BH1098G Loa + BT TX/RX</span>
+          <span class="spec-chip">16 MB Flash · Dual OTA 5 MB</span>
+          <span class="spec-chip">Giữ nguyên LUT sóng Metalio</span>
+        </div>
+      </div>
+
+      <div class="device-stage">
+        <div class="bezel" aria-label="Xem trước màn hình Mstupid trên Metalio E-Ink 4 Plus">
+          <div id="einkScreen" class="eink-screen">
+            <!-- Populated dynamically by app.js -->
+          </div>
+          <div class="bezel-chin">Metalio E-Ink 4 Plus</div>
+        </div>
+        <div class="screen-tabs" role="tablist" aria-label="Chọn màn hình xem trước">
+          <button class="screen-tab active" data-screen="window" type="button">Khung cửa sổ</button>
+          <button class="screen-tab" data-screen="journal" type="button">Nhật Ký</button>
+          <button class="screen-tab" data-screen="music" type="button">Nghe nhạc</button>
+          <button class="screen-tab" data-screen="reader" type="button">Night &amp; Bionic</button>
+          <button class="screen-tab" data-screen="lunar" type="button">Lịch Âm VN</button>
+          <button class="screen-tab" data-screen="games" type="button">Kho Game</button>
+        </div>
+      </div>
     </section>
 
-    <div class="grid-2">
-      <!-- Column 1: Device Inspector & Connection -->
-      <section class="card">
-        <div class="card-head">
-          <h2>1. Kết nối & Đọc thông tin máy</h2>
-          <span id="connBadge" class="pill muted">Chưa kết nối</span>
+    <!-- 6-Pillar Feature Showcase -->
+    <section id="features" class="section">
+      <div class="section-head">
+        <div>
+          <p class="section-eyebrow">Nâng cấp toàn diện v0.3.0</p>
+          <h2>6 trụ cột tối ưu cho trải nghiệm đọc &amp; nghe</h2>
         </div>
+        <a class="btn sm" href="./mstupid-s31-update.json" target="_blank" rel="noopener">OTA Manifest JSON ↗</a>
+      </div>
 
-        <div class="controls-row">
+      <div class="pillars">
+        <article class="pillar">
+          <span class="pillar-num">01 / AUDIO &amp; BLUETOOTH</span>
+          <h3>Phát nhạc MP3/WAV &amp; BH1098G</h3>
+          <p>Hỗ trợ loa ngoài <code>NS4150B</code>, ghép tai nghe Bluetooth (TX), chế độ loa Bluetooth (RX), phát nhạc nền khi đọc sách, hẹn giờ ngủ, Khóa túi quần (Pocket Lock) và tải nhạc qua Wi-Fi vào <code>/music</code>.</p>
+        </article>
+        <article class="pillar">
+          <span class="pillar-num">02 / GIAO DIỆN TRANG CHỦ</span>
+          <h3>4 mẫu Trang chủ &amp; Dấu Thẻ sách</h3>
+          <p>Chuyển nhanh 1 chạm giữa <strong>Khung cửa sổ</strong>, <strong>Nhật Ký</strong>, <strong>Đầy đủ</strong> và <strong>Tối giản</strong>. Màn hình khóa Thẻ đọc sách đóng dấu trạng thái <code>ĐANG ĐỌC</code> / <code>ĐÃ HOÀN THÀNH</code> / <code>CHƯA ĐỌC</code>.</p>
+        </article>
+        <article class="pillar">
+          <span class="pillar-num">03 / TRÌNH ĐỌC TIẾNG VIỆT</span>
+          <h3>Night Mode, Focus Bionic &amp; Viền trang</h3>
+          <p>Chế độ Ban đêm nền đen chữ trắng, Đọc tập trung Bionic tô đậm nửa đầu từ tiếng Việt/Anh không lệch trang, 5 kiểu Khung viền trang cổ điển, gõ Telex gốc và chuẩn hóa Unicode NFC.</p>
+        </article>
+        <article class="pillar">
+          <span class="pillar-num">04 / HOÀNG LỊCH VIỆT NAM</span>
+          <h3>Lịch Âm thiên văn ngoại tuyến</h3>
+          <p>Tính toán chính xác múi giờ UTC+7 (1900–2100) với Tờ lịch bloc &amp; Lưới lịch tháng, Can Chi ngày/tháng/năm, 24 Tiết khí, 6 Giờ Hoàng Đạo và đánh dấu các ngày lễ Tết Việt Nam.</p>
+        </article>
+        <article class="pillar">
+          <span class="pillar-num">05 / GIẢI TRÍ MỰC ĐIỆN TỬ</span>
+          <h3>Kho Game E-Ink: 2048 · Sudoku · Caro AI</h3>
+          <p>3 trò chơi offline tối ưu độ tương phản cao: <strong>2048</strong> lưu kỷ lục NVS + Hoàn tác, <strong>Sudoku</strong> 3 cấp độ báo trùng &amp; gợi ý, <strong>Cờ Caro 13×13</strong> đấu máy AI công thủ 5 ô.</p>
+        </article>
+        <article class="pillar">
+          <span class="pillar-num">06 / AN TOÀN PHẦN CỨNG</span>
+          <h3>Giữ nguyên sóng gốc &amp; Dual-Slot OTA</h3>
+          <p>Bảo toàn tuyệt đối LUT <code>GC48/GL48/DU20</code>, chuỗi nguồn <code>TPS65185</code>, không chạm OTP hay eFuse. Kiểm tra chặt <code>chip_id=32</code> (ESP32-S31) và chữ ký SHA-256 trước khi ghi Flash.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 3-Step WebSerial USB Flasher -->
+    <section id="flasher" class="section">
+      <div class="section-head">
+        <div>
+          <p class="section-eyebrow">WebSerial USB Flasher · esptool-js v0.8.0</p>
+          <h2>Nạp Firmware Mstupid trong 3 bước</h2>
+        </div>
+        <span id="manifestBadge" class="pill">Đang tải manifest…</span>
+      </div>
+
+      <div class="flasher-grid">
+        <!-- Step 1: Connect & Hardware Inspector + Serial Monitor -->
+        <section class="card">
+          <div class="card-head">
+            <h3><span class="step-tag">1</span>Kết nối &amp; Đọc thông số máy</h3>
+            <span id="connBadge" class="pill muted">Chưa kết nối</span>
+          </div>
+          <p class="hint">
+            Cắm cáp <strong>USB-C truyền dữ liệu</strong> trên Chrome / Edge / Brave desktop. Nếu chưa nhận cổng,
+            giữ đồng thời <strong>AI + Nguồn (3–5 giây)</strong> để vào chế độ <strong>BOOT</strong>.
+          </p>
+
           <label class="field">
-            <span>Tốc độ baud</span>
+            <span>Tốc độ nạp (Baud rate)</span>
             <select id="baudRate">
               <option value="460800" selected>460800 (Nhanh · Khuyên dùng)</option>
-              <option value="115200">115200 (Ổn định)</option>
-              <option value="921600">921600 (Rất nhanh)</option>
+              <option value="115200">115200 (Ổn định tối đa)</option>
+              <option value="921600">921600 (Siêu nhanh)</option>
             </select>
           </label>
-        </div>
-
-        <div class="btn-group">
-          <button id="btnConnect" class="btn primary" type="button">Kết nối & Đọc Chip ESP32-S31</button>
-          <button id="btnDisconnect" class="btn" type="button" disabled>Ngắt kết nối</button>
-        </div>
-
-        <dl class="info-grid" id="deviceInfo">
-          <div><dt>Chip</dt><dd id="infoChip">—</dd></div>
-          <div><dt>Địa chỉ MAC</dt><dd id="infoMac">—</dd></div>
-          <div><dt>Flash ID / Size</dt><dd id="infoFlash">—</dd></div>
-          <div><dt>Tính năng</dt><dd id="infoFeatures">—</dd></div>
-        </dl>
-
-        <div class="divider"></div>
-
-        <div class="card-head">
-          <h3>Serial Monitor (115200 baud)</h3>
-          <span id="monBadge" class="pill muted">Đang tắt</span>
-        </div>
-        <p class="hint">Đọc boot log trực tiếp từ cổng USB-Serial khi khởi động máy để kiểm tra phân vùng, pin và phần cứng.</p>
-        <div class="btn-group">
-          <button id="btnMonitorStart" class="btn" type="button">Mở Serial Log</button>
-          <button id="btnMonitorStop" class="btn" type="button" disabled>Dừng</button>
-          <button id="btnCopyLog" class="btn" type="button">Sao chép Log</button>
-          <button id="btnClearLog" class="btn" type="button">Xóa Log</button>
-        </div>
-      </section>
-
-      <!-- Column 2: Firmware Flash -->
-      <section class="card">
-        <div class="card-head">
-          <h2>2. Nạp Firmware Mstupid</h2>
-          <span id="manifestBadge" class="pill">Đang tải manifest…</span>
-        </div>
-
-        <div class="tabs" role="tablist">
-          <button class="tab active" data-tab="release" type="button" role="tab" aria-selected="true">Bản build mới nhất</button>
-          <button class="tab" data-tab="local" type="button" role="tab" aria-selected="false">Chọn file .bin trên máy</button>
-        </div>
-
-        <!-- Tab A: Latest release from GitHub Pages -->
-        <div id="tabRelease" class="tab-panel">
-          <div id="releaseSummary" class="release-box">
-            <p class="muted">Đang kiểm tra <code>manifest.json</code> trên GitHub Pages…</p>
-          </div>
-
-          <div class="mode-group">
-            <label class="radio-card">
-              <input type="radio" name="flashMode" value="full" checked>
-              <div>
-                <strong>Cài đầy đủ (Full 4 thành phần)</strong>
-                <small>Ghi <code>0x2000</code> bootloader + <code>0x8000</code> partitions + <code>0xd000</code> otadata + <code>0x10000</code> app. Dùng khi cài lần đầu hoặc chuyển từ firmware khác.</small>
-              </div>
-            </label>
-            <label class="radio-card">
-              <input type="radio" name="flashMode" value="app">
-              <div>
-                <strong>Chỉ cập nhật App (<code>0x10000</code>)</strong>
-                <small>Dành cho máy đã có sẵn phân vùng Mstupid / kiikoread 2-slot. Giữ cài đặt NVS & dữ liệu.</small>
-              </div>
-            </label>
-          </div>
-
-          <label class="checkbox-row">
-            <input type="checkbox" id="eraseAll">
-            <span>Xóa toàn bộ Flash trước khi nạp (<code>erase_all</code> — chỉ bật khi cần khôi phục sạch, mất dữ liệu NVS)</span>
-          </label>
 
           <div class="btn-group">
-            <button id="btnFlashRelease" class="btn primary" type="button" disabled>Kiểm tra SHA-256 & Nạp Firmware</button>
+            <button id="btnConnect" class="btn primary" type="button">Kết nối &amp; Đọc Chip ESP32-S31</button>
+            <button id="btnDisconnect" class="btn" type="button" disabled>Ngắt kết nối</button>
           </div>
 
-          <div id="downloadLinks" class="download-row" hidden></div>
-        </div>
+          <dl class="info-grid" id="deviceInfo">
+            <div><dt>Chip</dt><dd id="infoChip">—</dd></div>
+            <div><dt>Địa chỉ MAC</dt><dd id="infoMac">—</dd></div>
+            <div><dt>Flash ID / Size</dt><dd id="infoFlash">—</dd></div>
+            <div><dt>Tính năng</dt><dd id="infoFeatures">—</dd></div>
+          </dl>
 
-        <!-- Tab B: Local .bin files -->
-        <div id="tabLocal" class="tab-panel" hidden>
-          <p class="hint">
-            Nạp trực tiếp file <code>.bin</code> bạn tự build hoặc tải về. Kiểm tra đúng offset cho ESP32-S31
-            (<code>0x2000</code> bootloader, <code>0x8000</code> partitions, <code>0xd000</code> otadata, <code>0x10000</code> app).
-          </p>
-          <div class="local-inputs">
-            <label class="file-row">
-              <span>App <code>0x10000</code></span>
-              <input id="fileApp" type="file" accept=".bin">
-            </label>
-            <label class="file-row">
-              <span>Bootloader <code>0x2000</code> (tùy chọn)</span>
-              <input id="fileBoot" type="file" accept=".bin">
-            </label>
-            <label class="file-row">
-              <span>Partitions <code>0x8000</code> (tùy chọn)</span>
-              <input id="filePart" type="file" accept=".bin">
-            </label>
-            <label class="file-row">
-              <span>OTA Data <code>0xd000</code> (tùy chọn)</span>
-              <input id="fileOta" type="file" accept=".bin">
-            </label>
+          <div class="divider"></div>
+
+          <div class="card-head">
+            <h3>Serial Monitor (115200 baud)</h3>
+            <span id="monBadge" class="pill muted">Đang tắt</span>
           </div>
-          <label class="checkbox-row">
-            <input type="checkbox" id="localEraseAll">
-            <span>Xóa toàn bộ Flash trước khi nạp (<code>erase_all</code>)</span>
-          </label>
+          <p class="hint">Theo dõi log khởi động, trạng thái âm thanh BH1098G, Wi-Fi và thẻ TF theo thời gian thực.</p>
           <div class="btn-group">
-            <button id="btnFlashLocal" class="btn primary" type="button" disabled>Nạp các file .bin đã chọn</button>
+            <button id="btnMonitorStart" class="btn sm" type="button">Mở Serial Log</button>
+            <button id="btnMonitorStop" class="btn sm" type="button" disabled>Dừng</button>
+            <button id="btnCopyLog" class="btn sm" type="button">Sao chép Log</button>
+            <button id="btnClearLog" class="btn sm" type="button">Xóa Log</button>
           </div>
-        </div>
+        </section>
 
-        <div class="progress-wrap" id="progressWrap" hidden>
-          <div class="progress-meta">
-            <span id="progressLabel">Đang chuẩn bị…</span>
-            <span id="progressPct">0%</span>
+        <!-- Step 2 & 3: Select Firmware, Confirm Safety, Flash -->
+        <section class="card">
+          <div class="card-head">
+            <h3><span class="step-tag">2</span>Chọn phiên bản &amp; Chế độ nạp</h3>
+            <button id="btnChangelogSmall" class="btn sm" type="button">Changelog</button>
           </div>
-          <div class="progress-track"><div id="progressBar" class="progress-fill"></div></div>
-        </div>
-      </section>
-    </div>
 
-    <section class="card">
-      <div class="card-head">
-        <h2>Console & Tiến trình</h2>
-        <span class="muted">esptool-js v0.8.0 (ESP32-S31)</span>
+          <div class="tabs" role="tablist">
+            <button class="tab active" data-tab="release" type="button" role="tab" aria-selected="true">Bản chính thức (GitHub Pages)</button>
+            <button class="tab" data-tab="local" type="button" role="tab" aria-selected="false">File .bin cục bộ</button>
+          </div>
+
+          <!-- Tab A: Online Release -->
+          <div id="tabRelease" class="tab-panel">
+            <div id="releaseSummary" class="release-box">
+              <p class="muted">Đang kiểm tra <code>manifest.json</code> trên GitHub Pages…</p>
+            </div>
+
+            <div class="mode-group">
+              <label class="radio-card">
+                <input type="radio" name="flashMode" value="full" checked>
+                <div>
+                  <strong>Nạp toàn phần (Full 4 thành phần)</strong>
+                  <small>Ghi <code>0x2000</code> bootloader + <code>0x8000</code> partitions + <code>0xd000</code> otadata + <code>0x10000</code> app. Dùng khi cài lần đầu hoặc chuyển từ firmware khác.</small>
+                </div>
+              </label>
+              <label class="radio-card">
+                <input type="radio" name="flashMode" value="app">
+                <div>
+                  <strong>Chỉ cập nhật ứng dụng (<code>0x10000</code>)</strong>
+                  <small>Giữ nguyên phân vùng NVS, lịch sử đọc sách và Wi-Fi đã lưu trên máy đã chạy Mstupid / kiikoread.</small>
+                </div>
+              </label>
+            </div>
+
+            <label class="checkbox-row">
+              <input type="checkbox" id="eraseAll">
+              <span>Xóa sạch toàn bộ Flash trước khi nạp (<code>erase_all</code> — chỉ bật khi muốn khôi phục trắng)</span>
+            </label>
+
+            <div class="risk-box">
+              <div style="font-weight:800;font-size:13.5px;margin-bottom:4px;"><span class="step-tag">3</span>Xác nhận an toàn trước khi ghi Flash</div>
+              <label class="checkbox-row" style="margin:6px 0 0;">
+                <input type="checkbox" id="riskAckRelease">
+                <span>Tôi xác nhận thiết bị là <strong>Metalio E-Ink 4 Plus (ESP32-S31)</strong>, không rút cáp khi đang nạp và đã sao lưu dữ liệu cần thiết.</span>
+              </label>
+            </div>
+
+            <div class="btn-group">
+              <button id="btnFlashRelease" class="btn primary" type="button" disabled>Kiểm tra SHA-256 &amp; Bắt đầu nạp</button>
+            </div>
+
+            <div id="downloadLinks" class="download-row" hidden></div>
+          </div>
+
+          <!-- Tab B: Local .bin files -->
+          <div id="tabLocal" class="tab-panel" hidden>
+            <p class="hint">
+              Nạp trực tiếp file <code>.bin</code> tự build hoặc tải về. Hệ thống tự kiểm tra header ESP32-S31 (<code>chip_id=32</code>) cho ảnh ứng dụng tại <code>0x10000</code>.
+            </p>
+            <div class="local-inputs">
+              <label class="file-row">
+                <span>App <code>0x10000</code> (chính)</span>
+                <input id="fileApp" type="file" accept=".bin">
+              </label>
+              <label class="file-row">
+                <span>Bootloader <code>0x2000</code> (tùy chọn)</span>
+                <input id="fileBoot" type="file" accept=".bin">
+              </label>
+              <label class="file-row">
+                <span>Partitions <code>0x8000</code> (tùy chọn)</span>
+                <input id="filePart" type="file" accept=".bin">
+              </label>
+              <label class="file-row">
+                <span>OTA Data <code>0xd000</code> (tùy chọn)</span>
+                <input id="fileOta" type="file" accept=".bin">
+              </label>
+            </div>
+            <label class="checkbox-row">
+              <input type="checkbox" id="localEraseAll">
+              <span>Xóa toàn bộ Flash trước khi nạp (<code>erase_all</code>)</span>
+            </label>
+            <div class="risk-box">
+              <label class="checkbox-row" style="margin:0;">
+                <input type="checkbox" id="riskAckLocal">
+                <span>Tôi đã kiểm tra đúng offset nạp cho <strong>ESP32-S31</strong> và chịu trách nhiệm với file <code>.bin</code> cục bộ đã chọn.</span>
+              </label>
+            </div>
+            <div class="btn-group">
+              <button id="btnFlashLocal" class="btn primary" type="button" disabled>Nạp các file .bin đã chọn</button>
+            </div>
+          </div>
+
+          <div class="progress-wrap" id="progressWrap" hidden>
+            <div class="progress-meta">
+              <span id="progressLabel">Đang chuẩn bị…</span>
+              <span id="progressPct">0%</span>
+            </div>
+            <div class="progress-track"><div id="progressBar" class="progress-fill"></div></div>
+          </div>
+        </section>
       </div>
-      <pre id="consoleLog" class="terminal" aria-live="polite"></pre>
+
+      <!-- Console Output -->
+      <section class="card" style="margin-top:18px;">
+        <div class="card-head">
+          <h3>Console &amp; Nhật ký tiến trình</h3>
+          <span class="pill muted">esptool-js v0.8.0 · ESP32-S31</span>
+        </div>
+        <pre id="consoleLog" class="terminal" aria-live="polite"></pre>
+      </section>
+    </section>
+
+    <!-- Troubleshooting & Guides -->
+    <section id="faq" class="section">
+      <div class="section-head">
+        <div>
+          <p class="section-eyebrow">Hỗ trợ nhanh</p>
+          <h2>Xử lý sự cố &amp; Mẹo sử dụng</h2>
+        </div>
+      </div>
+
+      <div class="faq-list">
+        <details class="faq" open>
+          <summary>Cách đưa Metalio E-Ink 4 Plus vào chế độ BOOT USB</summary>
+          <p>Cắm cáp USB-C truyền dữ liệu (tránh cáp chỉ sạc). Trên máy đang bật: vào <strong>Cài đặt → Cổng nạp BOOT USB</strong>; hoặc nhấn giữ đồng thời phím <strong>AI + Nguồn</strong> khoảng 3–5 giây đến khi máy tính nhận cổng Serial mới rồi bấm <strong>Kết nối &amp; Đọc Chip ESP32-S31</strong>.</p>
+        </details>
+        <details class="faq">
+          <summary>Chép nhạc MP3/WAV và ghép tai nghe Bluetooth như thế nào?</summary>
+          <p>Mở <strong>Truyền tệp</strong> trên Trang chủ hoặc thẻ nhớ TF để tải file <code>.mp3</code> / <code>.wav</code> vào thư mục <code>/music</code> (hỗ trợ đến 64 MB/bài). Vào <strong>Nghe nhạc</strong> trên Trang chủ để phát trực tiếp qua loa ngoài, hoặc chuyển sang chế độ <strong>Tai nghe BT (TX) → Quét thiết bị</strong> để ghép với tai nghe Bluetooth qua chip BH1098G tích hợp.</p>
+        </details>
+        <details class="faq">
+          <summary>Cách bật Chế độ Ban đêm, Đọc tập trung Bionic và Khung viền trang</summary>
+          <p>Khi đang đọc sách, mở thanh công cụ (vuốt từ cạnh dưới lên) → <strong>Cài đặt chữ → Đêm &amp; Viền</strong>. Tại đây bạn có thể bật/tắt <strong>Chế độ ban đêm</strong> (nền đen chữ trắng), <strong>Đọc tập trung</strong> (Bionic tô đậm nửa đầu từ) và chọn 5 kiểu <strong>Khung viền trang</strong>.</p>
+        </details>
+        <details class="faq">
+          <summary>Sao lưu toàn bộ 16 MB Flash gốc bằng esptool CLI trước khi nạp</summary>
+          <p>Chạy lệnh trên máy tính: <code>esptool --chip esp32s31 --baud 460800 read-flash 0x0 0x1000000 metalio-backup-16mb.bin</code>. Để cập nhật nhanh về sau mà không cần máy tính, chỉ cần chép <code>Mstupid-S31-update.bin</code> vào thư mục gốc thẻ TF hoặc dùng <strong>Cập nhật hệ thống (Wi-Fi OTA)</strong> trên máy.</p>
+        </details>
+      </div>
     </section>
 
     <footer class="footer">
-      <p>
+      <div>
         <strong>Mstupid</strong> cho Metalio E-Ink 4 Plus (ESP32-S31) · Xây dựng trên nền mã nguồn mở
-        <code>kiikoread</code> / <code>MindReset Read Pico</code> ·
-        <a href="./LICENSE" target="_blank" rel="noopener">LICENSE</a> ·
+        <code>kiikoread</code> / <code>MindReset Read Pico</code> · Giao diện lấy cảm hứng từ hệ sinh thái E-Ink Việt.
+      </div>
+      <div class="btn-group">
+        <a href="./LICENSE" target="_blank" rel="noopener">LICENSE</a>
         <a href="./THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">THIRD_PARTY_NOTICES.md</a>
-      </p>
+        <a href="https://github.com/MasterStupid/ms-metalio-4plus/releases" target="_blank" rel="noopener">GitHub Releases ↗</a>
+      </div>
     </footer>
-  </div>
+  </main>
+
+  <!-- Changelog Modal -->
+  <dialog id="changelogModal" class="modal">
+    <div class="card-head">
+      <h3>Nhật ký phiên bản Mstupid</h3>
+      <button id="btnCloseChangelog" class="btn sm" type="button">Đóng</button>
+    </div>
+    <p><strong>v0.3.0 — Phát nhạc BH1098G, 4 Giao diện Trang chủ, Night/Bionic, Lịch Âm &amp; Kho Game</strong></p>
+    <ul>
+      <li><strong>Nghe nhạc MP3/WAV + Bluetooth BH1098G</strong>: loa ngoài NS4150B, ghép tai nghe BT (TX), chế độ loa BT (RX), phát nền khi đọc sách, hẹn giờ ngủ, Khóa túi quần (Pocket Lock) và cổng tải nhạc Wi-Fi <code>/music</code>.</li>
+      <li><strong>4 mẫu Trang chủ &amp; Con dấu Thẻ sách</strong>: Khung cửa sổ (Shadow), Nhật Ký, Đầy đủ, Tối giản + thanh tiện ích nhanh 4 ô + con dấu <code>ĐANG ĐỌC / ĐÃ HOÀN THÀNH / CHƯA ĐỌC</code> trên màn hình khóa.</li>
+      <li><strong>Nâng cấp Trình đọc sách</strong>: Chế độ Ban đêm (nền đen chữ trắng), Đọc tập trung Bionic cho tiếng Việt/Anh, 5 kiểu Khung viền trang cổ điển.</li>
+      <li><strong>Lịch Âm Việt Nam &amp; Kho Game E-Ink</strong>: Hoàng Lịch bloc + lịch tháng UTC+7 (Can Chi, 24 Tiết khí, Giờ Hoàng Đạo) cùng 3 trò chơi 2048, Sudoku 3 cấp độ và Cờ Caro 13×13 AI.</li>
+      <li><strong>Web Flasher mới</strong>: xem trước trực quan 6 màn hình trên khung máy Metalio, hướng dẫn 3 bước, xác nhận an toàn trước khi ghi Flash.</li>
+    </ul>
+    <p class="hint"><strong>v0.2.0</strong>: Việt hóa toàn diện 3.099 chuỗi UI, font Be Vietnam Pro (0 lỗi dấu), bàn phím Telex gốc, Unicode NFC, mục lục TXT tiếng Việt, NTP UTC+7.</p>
+  </dialog>
 
   <script type="module" src="./app.js"></script>
 </body>

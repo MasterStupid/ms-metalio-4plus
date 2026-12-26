@@ -311,12 +311,14 @@ EpdRect book_layout_balanced_rect(EpdRect outer, int px, int tracking_px) {
     outer.width = used;
     return outer;
 }
+static bool s_focus_mode;
 void book_layout_set_reading_line(unsigned style) {
     s_reading_line = style <= 2 ? style : 0;
 }
 void book_layout_set_reading_line_offset(int offset_px) {
     s_reading_line_offset = offset_px < -8 ? -8 : offset_px > 8 ? 8 : offset_px;
 }
+void book_layout_set_focus_mode(bool enabled) { s_focus_mode = enabled; }
 void book_layout_set_images_visible(bool visible) { s_images_visible = visible; }
 void book_layout_set_vertical(bool vertical) { s_vertical = vertical; }
 bool book_layout_vertical(void) { return s_vertical; }
@@ -1221,6 +1223,7 @@ void book_layout_draw_page(uint8_t* fb, size_t page, EpdRect rect, int px) {
             // Drawing follows the runs: width, tracking and justification math are untouched,
             // only the slot each glyph comes from changes.
             ttf_draw_set_runs(s_line_run_count ? s_line_runs : NULL, s_line_run_count);
+            if (s_focus_mode && !heading) ttf_set_bionic_focus(true);
             if (fitted)
                 ttf_draw_text_px_fitted(fb, x, baseline, line_px, s_line, s_tracking_px,
                                         line_extent, 0, 15);
@@ -1228,6 +1231,7 @@ void book_layout_draw_page(uint8_t* fb, size_t page, EpdRect rect, int px) {
                 ttf_draw_text_px_spaced(fb, x, baseline, line_px, s_line, s_tracking_px, 0, 15);
             else
                 ttf_draw_text_px(fb, x, baseline, line_px, s_line, EPD_DRAW_ALIGN_LEFT, 0, 15);
+            if (s_focus_mode && !heading) ttf_set_bionic_focus(false);
             // 画完把游标还回去：页面其它文字、界面和状态栏都按系统字体走。
             // Hand the cursor back: every other page, the UI and the status bar use the system
             // face.

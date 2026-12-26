@@ -77,6 +77,7 @@ static struct {
 
 #define IMAGE_UPLOAD_LIMIT (20u * 1024u * 1024u)
 #define FONT_UPLOAD_LIMIT (32u * 1024u * 1024u)
+#define MUSIC_UPLOAD_LIMIT (64u * 1024u * 1024u)
 
 /* ---- 请求与存储 / Requests and storage ---- */
 static int hex_value(unsigned char c) {
@@ -105,6 +106,7 @@ static bool decode_name_limit(const char *encoded, char *out, size_t cap, unsign
     const char *ext = strrchr(out, '.');
     if (!ext || (kind == 1 ? (strcasecmp(ext, ".jpg") && strcasecmp(ext, ".jpeg") && strcasecmp(ext, ".png"))
                : kind == 2 ? (strcasecmp(ext, ".ttf") && strcasecmp(ext, ".otf"))
+               : kind == 3 ? (strcasecmp(ext, ".mp3") && strcasecmp(ext, ".wav"))
                            : (strcasecmp(ext, ".txt") && strcasecmp(ext, ".epub")))) return false;
     // 拒绝非规范 UTF-8、代理项与越界码点。/ Reject noncanonical UTF-8, surrogates and out-of-range code points.
     for (size_t i = 0; i < n;) {
@@ -1736,6 +1738,10 @@ static esp_err_t font_upload_handler(httpd_req_t *req) {
     return media_upload_handler(req, "/sdcard/fonts", 2, FONT_UPLOAD_LIMIT);
 }
 
+static esp_err_t music_upload_handler(httpd_req_t *req) {
+    return media_upload_handler(req, "/sdcard/music", 3, MUSIC_UPLOAD_LIMIT);
+}
+
 static esp_err_t file_upload_handler(httpd_req_t *req) {
     if (!management_request(req)) return wifi_response(req, "403 Forbidden", VI("{\"error\":\"Hãy mở đúng địa chỉ hiển thị trên máy\"}", "{\"error\":\"请从设备显示的地址打开\"}"));
     if (s_cfg.is_flash) return wifi_response(req, "400 Bad Request", VI("{\"error\":\"Vui lòng lắp thẻ nhớ TF rồi thử lại\"}", "{\"error\":\"请插入 TF 卡后重试\"}"));
@@ -2255,7 +2261,7 @@ esp_err_t read_pico_transfer_start(const read_pico_transfer_cfg_t *cfg) {
     // File metadata and wallpaper settings access NVS; the HTTP stack must remain readable while caches are disabled.
     // 在无线电启动前预留网页任务，避免 WiFi 内存碎片导致任务创建失败。
     // Reserve the HTTP task before starting the radio to avoid WiFi heap fragmentation.
-    http.stack_size = 12288; http.max_uri_handlers = 18; http.max_open_sockets = 3;
+    http.stack_size = 12288; http.max_uri_handlers = 20; http.max_open_sockets = 3;
     http.recv_wait_timeout = 15;
     http.send_wait_timeout = 15;
     http.task_caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
@@ -2277,6 +2283,7 @@ esp_err_t read_pico_transfer_start(const read_pico_transfer_cfg_t *cfg) {
         { .uri = "/upload", .method = HTTP_PUT, .handler = upload_handler },
         { .uri = "/image-upload", .method = HTTP_PUT, .handler = image_upload_handler },
         { .uri = "/font-upload", .method = HTTP_PUT, .handler = font_upload_handler },
+        { .uri = "/music-upload", .method = HTTP_PUT, .handler = music_upload_handler },
         { .uri = "/file-upload", .method = HTTP_PUT, .handler = file_upload_handler },
         { .uri = "/files", .method = HTTP_GET, .handler = files_list_handler },
         { .uri = "/files", .method = HTTP_POST, .handler = files_mutation_handler },
@@ -3355,6 +3362,10 @@ static esp_err_t font_upload_handler(httpd_req_t *req) {
     return media_upload_handler(req, "/sdcard/fonts", 2, FONT_UPLOAD_LIMIT);
 }
 
+static esp_err_t music_upload_handler(httpd_req_t *req) {
+    return media_upload_handler(req, "/sdcard/music", 3, MUSIC_UPLOAD_LIMIT);
+}
+
 static esp_err_t file_upload_handler(httpd_req_t *req) {
     if (!management_request(req)) return wifi_response(req, "403 Forbidden", VI("{\"error\":\"Hãy mở đúng địa chỉ hiển thị trên máy\"}", "{\"error\":\"请从设备显示的地址打开\"}"));
     if (s_cfg.is_flash) return wifi_response(req, "400 Bad Request", VI("{\"error\":\"Vui lòng lắp thẻ nhớ TF rồi thử lại\"}", "{\"error\":\"请插入 TF 卡后重试\"}"));
@@ -3864,7 +3875,7 @@ esp_err_t read_pico_transfer_start(const read_pico_transfer_cfg_t *cfg) {
     // File metadata and wallpaper settings access NVS; the HTTP stack must remain readable while caches are disabled.
     // 在无线电启动前预留网页任务，避免 WiFi 内存碎片导致任务创建失败。
     // Reserve the HTTP task before starting the radio to avoid WiFi heap fragmentation.
-    http.stack_size = 12288; http.max_uri_handlers = 18; http.max_open_sockets = 3;
+    http.stack_size = 12288; http.max_uri_handlers = 20; http.max_open_sockets = 3;
     http.recv_wait_timeout = 15;
     http.send_wait_timeout = 15;
     http.task_caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
@@ -3885,6 +3896,7 @@ esp_err_t read_pico_transfer_start(const read_pico_transfer_cfg_t *cfg) {
         { .uri = "/upload", .method = HTTP_PUT, .handler = upload_handler },
         { .uri = "/image-upload", .method = HTTP_PUT, .handler = image_upload_handler },
         { .uri = "/font-upload", .method = HTTP_PUT, .handler = font_upload_handler },
+        { .uri = "/music-upload", .method = HTTP_PUT, .handler = music_upload_handler },
         { .uri = "/file-upload", .method = HTTP_PUT, .handler = file_upload_handler },
         { .uri = "/files", .method = HTTP_GET, .handler = files_list_handler },
         { .uri = "/files", .method = HTTP_POST, .handler = files_mutation_handler },

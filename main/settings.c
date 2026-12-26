@@ -48,6 +48,10 @@ static bool reader_full_pages_valid(uint8_t pages) {
 #if KIIKO_BOARD_METALIO47
 #define NVS_KEY_PIN_GRACE "pin_grace"
 #define NVS_KEY_PIN_LOCK_AT "pin_lck_at"
+#define NVS_KEY_HOME_THEME "hm_theme"
+#define NVS_KEY_READER_NIGHT "rd_night"
+#define NVS_KEY_READER_FOCUS "rd_focus"
+#define NVS_KEY_READER_BORDER "rd_bdr"
 #endif
 #define NVS_KEY_HOME_FULL "home_full"
 #define NVS_KEY_HOME_COMPONENT "home_widget"
@@ -110,6 +114,10 @@ static uint8_t s_wake_presses = 1;
 #if KIIKO_BOARD_METALIO47
 static uint8_t s_pin_grace_code_v;
 static uint32_t s_pin_locked_at;
+static uint8_t s_home_theme;
+static bool s_reader_night;
+static bool s_reader_focus;
+static uint8_t s_reader_border;
 #endif
 static bool s_home_full_refresh = true;
 static app_home_component_t s_home_component = APP_HOME_MOON;
@@ -242,6 +250,10 @@ void app_settings_init(void) {
     if(nvs_get_u8(h,NVS_KEY_PIN_GRACE,&raw)==ESP_OK && raw<=4)s_pin_grace_code_v=raw;
     s_pin_locked_at=0;
     (void)nvs_get_u32(h,NVS_KEY_PIN_LOCK_AT,&s_pin_locked_at);
+    raw=0; s_home_theme = (nvs_get_u8(h,NVS_KEY_HOME_THEME,&raw)==ESP_OK && raw<=3) ? raw : 0;
+    raw=0; s_reader_night = (nvs_get_u8(h,NVS_KEY_READER_NIGHT,&raw)==ESP_OK && raw==1);
+    raw=0; s_reader_focus = (nvs_get_u8(h,NVS_KEY_READER_FOCUS,&raw)==ESP_OK && raw==1);
+    raw=0; s_reader_border = (nvs_get_u8(h,NVS_KEY_READER_BORDER,&raw)==ESP_OK && raw<=4) ? raw : 0;
 #endif
     raw = 1;
     if (nvs_get_u8(h, NVS_KEY_HOME_FULL, &raw) == ESP_OK && raw <= 1) s_home_full_refresh = raw == 1;
@@ -493,6 +505,32 @@ static void nvs_put_u32(const char* key, uint32_t value) {
     nvs_set_u32(h, key, value);
     nvs_commit(h);
     nvs_close(h);
+}
+uint8_t app_settings_home_theme(void) { return s_home_theme; }
+void app_settings_set_home_theme(uint8_t theme) {
+    if (theme > 3) theme = 0;
+    if (theme == s_home_theme) return;
+    s_home_theme = theme;
+    nvs_put_u8(NVS_KEY_HOME_THEME, theme);
+}
+bool app_settings_reader_night_mode(void) { return s_reader_night; }
+void app_settings_set_reader_night_mode(bool on) {
+    if (on == s_reader_night) return;
+    s_reader_night = on;
+    nvs_put_u8(NVS_KEY_READER_NIGHT, on ? 1 : 0);
+}
+bool app_settings_reader_focus_mode(void) { return s_reader_focus; }
+void app_settings_set_reader_focus_mode(bool on) {
+    if (on == s_reader_focus) return;
+    s_reader_focus = on;
+    nvs_put_u8(NVS_KEY_READER_FOCUS, on ? 1 : 0);
+}
+uint8_t app_settings_reader_border_style(void) { return s_reader_border; }
+void app_settings_set_reader_border_style(uint8_t style) {
+    if (style > 4) style = 0;
+    if (style == s_reader_border) return;
+    s_reader_border = style;
+    nvs_put_u8(NVS_KEY_READER_BORDER, style);
 }
 #endif
 

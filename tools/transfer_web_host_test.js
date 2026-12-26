@@ -30,7 +30,7 @@ class Element {
 
 async function setup({responses = [], confirmations = [true], mode = 'ap'} = {}) {
   const nodes = new Map();
-  const sections = ['book', 'font', 'picture', 'file'].map(kind => {
+  const sections = ['book', 'music', 'font', 'picture', 'file'].map(kind => {
     const section = new Element();
     section.dataset.kind = kind;
     const input = new Element(), result = new Element(), send = new Element();
@@ -127,6 +127,7 @@ async function setup({responses = [], confirmations = [true], mode = 'ap'} = {})
   assert.deepEqual(t.state.mutations[3], {action: 'delete', path: 'books/封面.jpg'});
   for (const [kind, name, endpoint] of [
     ['book', 'Đắc Nhân Tâm.epub', '/upload'],
+    ['music', 'Lofi Đọc Sách.mp3', '/music-upload'],
     ['font', 'Literata-Regular.ttf', '/font-upload'],
     ['picture', 'Ảnh bìa.jpeg', '/image-upload'],
   ]) {
@@ -153,8 +154,9 @@ async function setup({responses = [], confirmations = [true], mode = 'ap'} = {})
     assert(!section.send.disabled&&!section.input.disabled);
   }
   t = await setup({responses: [{status: 409, body: {error: 'File trùng tên đã tồn tại'}}, {status: 200, body: {ok: true}}]});
-  t.sections[2].input.files = [{name: 'trung-ten.png', size: 100}];
-  await t.sections[2].send.onclick();
+  const picSection = t.sections.find(s => s.dataset.kind === 'picture');
+  picSection.input.files = [{name: 'trung-ten.png', size: 100}];
+  await picSection.send.onclick();
   assert.match(t.state.sent[1].url, /overwrite=1/);
   // AP/STA share the same entry, directory target and serial multi-file uploads.
   for (const mode of ['ap', 'sta']) {

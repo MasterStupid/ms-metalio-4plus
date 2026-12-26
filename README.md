@@ -4,12 +4,17 @@ Firmware mã nguồn mở **Mstupid** phát triển trên nền [`kiikoread`](ht
 
 - **Web Flasher (Chrome / Edge / Brave):** https://masterstupid.github.io/ms-metalio-4plus/
 - **OTA Manifest (HTTPS):** https://masterstupid.github.io/ms-metalio-4plus/mstupid-s31-update.json
-- **Mã định danh dự án:** `Mstupid_Metalio_S31` (hiện tại `v0.2.0`)
+- **Mã định danh dự án:** `Mstupid_Metalio_S31` (hiện tại `v0.3.0`)
 
 ---
 
 ## Tính năng & Cấu hình Mstupid
 
+- **Bản nâng cấp lớn `v0.3.0` (Âm thanh, Giao diện, Đọc sách, Lịch Âm & Game):**
+  - **Trình phát nhạc MP3/WAV & Bluetooth Audio (BH1098G):** Giải mã MP3 (`dr_mp3`) và WAV ngoại tuyến ra loa ngoài `NS4150B`, ghép tai nghe Bluetooth (TX), chế độ loa Bluetooth (RX), phát nhạc nền khi đọc sách, hẹn giờ ngủ, Khóa túi quần (Pocket Lock) và tải nhạc qua Wi-Fi vào `/sdcard/music`.
+  - **4 giao diện Trang chủ & Con dấu Thẻ đọc sách:** Chuyển nhanh 1 chạm giữa `Khung cửa sổ`, `Nhật Ký`, `Đầy đủ` và `Tối giản`, đi kèm thanh tiện ích nhanh 4 ô (`Nghe nhạc`, `Lịch Âm`, `Kho Game`, `Truyền tệp`) và dấu trạng thái `ĐANG ĐỌC / ĐÃ HOÀN THÀNH / CHƯA ĐỌC` trên Thẻ đọc sách khóa màn hình.
+  - **Nâng cấp Trình đọc sách:** Chế độ Ban đêm (nền đen chữ trắng), Đọc tập trung Bionic (tô đậm nửa đầu từ tiếng Việt/Anh không đổi phân trang) và 5 kiểu Khung viền trang (`Mảnh / Đôi / Cổ điển / Đóng gáy`).
+  - **Lịch Âm Việt Nam & Kho Game E-Ink ngoại tuyến:** Hoàng Lịch bloc + lịch tháng UTC+7 (Can Chi, 24 Tiết khí, Giờ Hoàng Đạo, lễ Tết VN) và 3 trò chơi `2048`, `Sudoku` (3 cấp độ), `Cờ Caro 13×13` đấu AI.
 - **Tối ưu sâu cho người đọc Việt Nam (`v0.2.0`):**
   - **100% giao diện tiếng Việt:** Toàn bộ màn hình khởi động, trang chủ (lịch Việt Nam CN/T2–T7, ngày `DD/MM/YYYY`), kệ sách, trình đọc, mục lục, quản lý tệp, truyền sách Wi-Fi/Hotspot, cổng web nội bộ (`upload.html`), khóa màn hình, OTA và cài đặt.
   - **Phông chữ mặc định tiếng Việt & kho phông trực tuyến:** Tích hợp sẵn **Be Vietnam Pro Medium** (đủ 134/134 chữ cái tiếng Việt có dấu) và 5 phông chữ Việt hóa chọn lọc cho E-Ink tải ngay trên máy (`Literata`, `Lora`, `Bitter`, `Be Vietnam Pro`, `Noto Serif`, xác thực SHA-256).
@@ -23,14 +28,14 @@ Firmware mã nguồn mở **Mstupid** phát triển trên nền [`kiikoread`](ht
   - Project / App ID: `Mstupid_Metalio_S31` (`boards/metalio47/board.json`, `boards/metalio47/kiiko_board_config.h`)
   - USB Mass Storage: `Mstupid Metalio 4 Plus` (`boards/metalio47/sdkconfig.defaults`)
   - Wi-Fi SoftAP truyền sách: SSID `Mstupid-XXXX`, mật khẩu mặc định `mstupid88` (`components/read_pico_transfer/`)
-  - Web Transfer Portal nội bộ (`http://192.168.4.1`): duyệt thẻ TF, tải sách EPUB/TXT, font TTF/OTF, cắt ảnh khóa 684×1216, đặt chữ ký thanh trạng thái (`components/read_pico_transfer/upload.html`)
+  - Web Transfer Portal nội bộ (`http://192.168.4.1`): duyệt thẻ TF, tải sách EPUB/TXT, nhạc MP3/WAV (`/music`), font TTF/OTF, cắt ảnh khóa 684×1216, đặt chữ ký thanh trạng thái (`components/read_pico_transfer/upload.html`)
   - Gói cập nhật qua thẻ nhớ TF: `/sdcard/Mstupid-S31-update.bin`
 - **Tự động build & phát hành trên GitHub Actions:**
-  - `.github/workflows/build.yml`: tự chạy bộ test hồi quy S31 & tiếng Việt, biên dịch bằng container chính thức `espressif/idf:v6.1` và tự tạo GitHub Release khi push tag `v*` (ví dụ `git tag v0.2.0 && git push origin v0.2.0`).
+  - `.github/workflows/build.yml`: tự chạy bộ test hồi quy S31 & tiếng Việt, biên dịch bằng container chính thức `espressif/idf:v6.1` và tự tạo GitHub Release khi push tag `v*` (ví dụ `git tag v0.3.0 && git push origin v0.3.0`).
   - `.github/workflows/pages.yml`: tự biên dịch firmware ESP32-S31 và xuất bản **Web Flasher + OTA feed** lên GitHub Pages.
 - **Web Flasher hỗ trợ trực tiếp ESP32-S31 (`flash/`):**
-  - Sử dụng `esptool-js` v0.8.0 (Apache-2.0) hỗ trợ native chip `ESP32-S31`.
-  - Hỗ trợ nạp bản build mới nhất từ GitHub Pages (kiểm tra SHA-256 & header ESP32-S31 trước khi ghi), nạp file `.bin` cục bộ từ máy tính, **đọc thông tin chip/MAC/Flash ID**, và **Serial Monitor (115200 baud)** ngay trên trình duyệt.
+  - Thiết kế hiện đại kèm khung xem trước 6 màn hình trên máy Metalio, hướng dẫn 3 bước, xác nhận an toàn trước khi nạp, hộp thoại Changelog và hướng dẫn xử lý sự cố.
+  - Sử dụng `esptool-js` v0.8.0 (Apache-2.0) hỗ trợ native chip `ESP32-S31` — kiểm tra SHA-256 & header trước khi ghi, nạp file `.bin` cục bộ, **đọc thông tin chip/MAC/Flash ID**, và **Serial Monitor (115200 baud)**.
 
 ---
 

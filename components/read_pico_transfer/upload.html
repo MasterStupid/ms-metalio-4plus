@@ -47,6 +47,7 @@ dialog::backdrop{background:#20222175}dialog h2{margin-bottom:10px}dialog p{marg
 <div class="pages"><button id="previous" class="tiny" type="button">Trang trước</button><span id="pageState" class="muted"></span><button id="next" class="tiny" type="button">Trang sau</button></div></section>
 <section id="signatureSettings"><h2>Chữ ký thanh trạng thái</h2><p class="hint">Hiển thị căn giữa ở cạnh trên màn hình E-Ink. Lưu xong sẽ giữ qua các lần khởi động lại; để trống và lưu để ẩn.</p><input id="signatureText" type="text" maxlength="95" aria-label="Chữ ký thanh trạng thái" placeholder="Nhập chữ ký của bạn"><button id="signatureSave" class="primary" type="button">Lưu chữ ký</button><p id="signatureResult" class="result" role="status">Đang đọc chữ ký…</p></section>
 <section class="upload" data-kind="book"><h2>Tải sách lên</h2><p class="hint">EPUB, TXT → thư mục books. Hỗ trợ tên sách &amp; mục lục tiếng Việt; file trùng tên sẽ hỏi trước.</p><input type="file" accept=".epub,.txt" multiple aria-label="Chọn sách"><button class="primary send" type="button">Tải lên books</button><p class="result" role="status"></p></section>
+<section class="upload" data-kind="music"><h2>Tải nhạc lên</h2><p class="hint">MP3, WAV → thư mục music (tối đa 64 MB/bài). Phát trực tiếp trên loa ngoài hoặc tai nghe Bluetooth.</p><input type="file" accept=".mp3,.wav" multiple aria-label="Chọn nhạc"><button class="primary send" type="button">Tải lên music</button><p class="result" role="status"></p></section>
 <section class="upload" data-kind="font"><h2>Tải phông chữ</h2><p class="hint">TTF, OTF → thư mục fonts. Sau khi tải, mở Cài đặt → Phông chữ trên máy để chọn.</p><input type="file" accept=".ttf,.otf" multiple aria-label="Chọn phông chữ"><button class="primary send" type="button">Tải lên fonts</button><p class="result" role="status"></p></section>
 <section id="wallpaper"><h2>Đặt hình nền khóa màn hình</h2><p class="hint">Chọn ảnh từ thiết bị, kéo ảnh trong khung để căn bố cục và dùng thanh trượt để thu phóng. Tải xong sẽ tự đặt làm hình nền khóa.</p><div class="crop-layout"><canvas id="cropPreview" class="crop-preview" width="342" height="608" aria-label="Xem trước cắt ảnh khóa màn hình 684 × 1216"></canvas><div class="crop-controls"><input id="wallpaperFile" type="file" accept="image/*" aria-label="Chọn ảnh khóa màn hình"><label for="cropZoom">Phóng to ảnh</label><input id="cropZoom" type="range" min="1" max="3" step="0.01" value="1" aria-label="Phóng to ảnh"><p class="muted">Kích thước xuất: 684 × 1216 px. Kéo trực tiếp trong khung để chỉnh vị trí.</p><button id="cropReset" type="button">Căn giữa lại</button><button id="wallpaperSend" class="primary" type="button" disabled>Cắt &amp; Đặt làm hình nền</button><p id="wallpaperResult" class="result" role="status">Hãy chọn ảnh trước</p></div></div></section>
 <section class="upload" data-kind="picture"><h2>Tải ảnh lên</h2><p class="hint">JPG, JPEG, PNG → thư mục pictures. Có thể dùng làm hình nền khóa hoặc ảnh nền đọc trên máy.</p><input type="file" accept=".jpg,.jpeg,.png" multiple aria-label="Chọn ảnh"><button class="primary send" type="button">Tải lên pictures</button><p class="result" role="status"></p></section>
@@ -85,7 +86,7 @@ function upload(file,url,onProgress){return new Promise((resolve,reject)=>{
  xhr.onabort=()=>{clearInterval(timer);reject(Error('Đã hủy tải lên, chưa xác nhận lưu'))};
  try{xhr.send(file)}catch(error){clearInterval(timer);reject(error)}
 })}
-const types={file:{re:null,url:'/file-upload',limit:0},book:{re:/\.(epub|txt)$/i,url:'/upload',limit:0},font:{re:/\.(ttf|otf)$/i,url:'/font-upload',limit:33554432},picture:{re:/\.(jpg|jpeg|png)$/i,url:'/image-upload',limit:20971520}};
+const types={file:{re:null,url:'/file-upload',limit:0},book:{re:/\.(epub|txt)$/i,url:'/upload',limit:0},music:{re:/\.(mp3|wav)$/i,url:'/music-upload',limit:67108864},font:{re:/\.(ttf|otf)$/i,url:'/font-upload',limit:33554432},picture:{re:/\.(jpg|jpeg|png)$/i,url:'/image-upload',limit:20971520}};
 const cropWidth=684,cropHeight=1216;
 let cropImage=null,cropZoom=1,cropX=0,cropY=0,cropPointer=null;
 function cropScale(){return cropImage?Math.max(cropWidth/cropImage.naturalWidth,cropHeight/cropImage.naturalHeight)*cropZoom:1}
@@ -121,7 +122,7 @@ async function sendFiles(section){
   if(response.status!==200)throw Error(response.body.error||'Tải lên thất bại');
   ++saved;result.textContent='Đã lưu '+shown+' · '+transferRate(file.size,response.elapsed);
   await info();
-  if(kind==='file'||path==={book:'books',font:'fonts',picture:'pictures'}[kind])await loadDirectory();
+  if(kind==='file'||path==={book:'books',music:'music',font:'fonts',picture:'pictures'}[kind])await loadDirectory();
  }catch(error){++failed;result.textContent=file.name+': '+error.message}}
  if(files.length>1)result.textContent='Đã lưu '+saved+' file'+(kind==='file'?' vào /'+destination:'')+(failed?' · '+failed+' lỗi':'');
  }finally{lock(false)}

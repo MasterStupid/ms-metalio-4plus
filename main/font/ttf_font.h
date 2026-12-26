@@ -187,6 +187,14 @@ int ttf_get_stroke_adjust_fine(void);
 /// 绘制时使用灰阶覆盖或二值边缘，复用同一份字形缓存，不改变字宽。/ Select gray coverage or binary edges while drawing, reusing glyphs without changing advances.
 void ttf_set_antialias(bool enabled);
 bool ttf_get_antialias(void);
+#if KIIKO_BOARD_METALIO47
+/// Đọc tập trung (Bionic): tô đậm phần đầu mỗi từ Latin/Việt mà không đổi bề rộng dòng.
+void ttf_set_bionic_focus(bool enabled);
+bool ttf_get_bionic_focus(void);
+#else
+static inline void ttf_set_bionic_focus(bool enabled) { (void)enabled; }
+static inline bool ttf_get_bionic_focus(void) { return false; }
+#endif
 int ttf_get_weight(void);
 
 void ttf_font_cache_clear(void);

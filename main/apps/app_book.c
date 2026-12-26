@@ -2462,8 +2462,17 @@ static void draw_font_settings(uint8_t* fb) {
     ui_fill_round_rect(fb, rule, 20, UI_GRAY_WHITE); ui_draw_control_frame(fb, rule, 20, 0x70);
     static const char *const rule_names[] = {VI("Tắt", "无"), VI("Nét đứt", "虚线"), VI("Chấm bi", "点线")};
     int selected_rule = app_settings_book_reading_line();
+#if KIIKO_BOARD_METALIO47
+    const char *disp_val = app_settings_reader_night_mode() ? "Đêm"
+                         : app_settings_reader_focus_mode() ? "Bionic"
+                         : app_settings_reader_border_style() ? "Viền"
+                         : rule_names[selected_rule];
+    ui_text_box(fb,(EpdRect){rule.x+20,rule.y+10,164,rule.height-20},23,VI("Đêm & Viền", "阅读线"),EPD_DRAW_ALIGN_LEFT,false);
+    ui_text_box(fb,(EpdRect){rule.x+184,rule.y+10,68,rule.height-20},22,disp_val,EPD_DRAW_ALIGN_RIGHT,false);
+#else
     ui_text_box(fb,(EpdRect){rule.x+22,rule.y+10,142,rule.height-20},25,VI("Dòng kẻ trang", "阅读线"),EPD_DRAW_ALIGN_LEFT,false);
     ui_text_box(fb,(EpdRect){rule.x+172,rule.y+10,77,rule.height-20},25,rule_names[selected_rule],EPD_DRAW_ALIGN_RIGHT,false);
+#endif
     ui_draw_icon(fb,rule.x+rule.width-24,rule.y+rule.height/2,27,UI_ICON_CHEVRON_RIGHT,0x38);
     EpdRect aa = s_antialias_card;
     ui_fill_round_rect(fb, aa, 20, UI_GRAY_WHITE); ui_draw_control_frame(fb, aa, 20, 0x70);
@@ -2508,10 +2517,50 @@ static EpdRect rule_style_rect(int index) {
     return (EpdRect){36 + index * 208, 788, 196, 120};
 }
 
+#if KIIKO_BOARD_METALIO47
+static EpdRect rule_night_rect(void)  { return (EpdRect){36, 444, 298, 92}; }
+static EpdRect rule_focus_rect(void)  { return (EpdRect){350, 444, 298, 92}; }
+static EpdRect rule_border_rect(int i) { return (EpdRect){36 + i * 124, 594, 116, 72}; }
+#endif
+
 static void draw_rule_settings(uint8_t *fb) {
+#if KIIKO_BOARD_METALIO47
+    const int top = 340;
+    draw_sheet(fb, top, VI("Hiển thị · Viền · Dòng kẻ", "阅读线"));
+    draw_sheet_back(fb, top);
+    const EpdRect night_r = rule_night_rect();
+    const EpdRect focus_r = rule_focus_rect();
+    bool night_on = app_settings_reader_night_mode();
+    bool focus_on = app_settings_reader_focus_mode();
+    ui_fill_round_rect(fb, night_r, 20, UI_GRAY_WHITE);
+    ui_draw_control_frame(fb, night_r, 20, night_on ? UI_GRAY_BLACK : 0x70);
+    ui_text_box(fb, (EpdRect){night_r.x + 18, night_r.y + 10, night_r.width - 106, 36}, 22, "Chế độ ban đêm", EPD_DRAW_ALIGN_LEFT, false);
+    ui_text_box(fb, (EpdRect){night_r.x + 18, night_r.y + 48, night_r.width - 106, 32}, 17, "Nền đen chữ trắng", EPD_DRAW_ALIGN_LEFT, false);
+    draw_reading_switch(fb, (EpdRect){night_r.x + night_r.width - 84, night_r.y + 26, 69, 39}, night_on);
+
+    ui_fill_round_rect(fb, focus_r, 20, UI_GRAY_WHITE);
+    ui_draw_control_frame(fb, focus_r, 20, focus_on ? UI_GRAY_BLACK : 0x70);
+    ui_text_box(fb, (EpdRect){focus_r.x + 18, focus_r.y + 10, focus_r.width - 106, 36}, 22, "Đọc tập trung", EPD_DRAW_ALIGN_LEFT, false);
+    ui_text_box(fb, (EpdRect){focus_r.x + 18, focus_r.y + 48, focus_r.width - 106, 32}, 17, "Đậm đầu từ Bionic", EPD_DRAW_ALIGN_LEFT, false);
+    draw_reading_switch(fb, (EpdRect){focus_r.x + focus_r.width - 84, focus_r.y + 26, 69, 39}, focus_on);
+
+    reader_panel_text(fb, 42, 560, 21, "Khung viền trang", EPD_DRAW_ALIGN_LEFT, false);
+    static const char *const border_names[5] = {"Tắt", "Mảnh", "Đôi", "Cổ điển", "Đóng gáy"};
+    int cur_border = app_settings_reader_border_style();
+    for (int i = 0; i < 5; ++i) {
+        EpdRect chip = rule_border_rect(i);
+        bool sel = (i == cur_border);
+        ui_fill_round_rect(fb, chip, 16, sel ? UI_GRAY_BLACK : 0xe8);
+        ui_draw_control_frame(fb, chip, 16, sel ? UI_GRAY_BLACK : 0x80);
+        ui_text_box(fb, (EpdRect){chip.x + 4, chip.y + 8, chip.width - 8, chip.height - 16},
+                    19, border_names[i], EPD_DRAW_ALIGN_CENTER, sel);
+    }
+    ui_hairline(fb, 690, 36, 612, 0xc8);
+#else
     const int top = 580;
     draw_sheet(fb, top, VI("Dòng kẻ trang", "阅读线"));
     draw_sheet_back(fb, top);
+#endif
     reader_panel_text(fb, 42, 741, 21, VI("Chọn kiểu dòng kẻ", "选择样式"), EPD_DRAW_ALIGN_LEFT, false);
     static const char *const names[] = {VI("Tắt", "无"), VI("Nét đứt", "虚线"), VI("Chấm bi", "点线")};
     int selected = app_settings_book_reading_line();
@@ -3704,6 +3753,47 @@ static void draw_reader_images(uint8_t *fb, size_t page, EpdRect body) {
         }
     }
 }
+#if KIIKO_BOARD_METALIO47
+static void draw_reader_page_border(uint8_t *fb) {
+    uint8_t style = app_settings_reader_border_style();
+    if (!style || s_zoom_active) return;
+    int top = s_reader_fullscreen ? 22 : 162;
+    int bot = s_reader_fullscreen ? (READER_FULLSCREEN_PROGRESS_TOP - 14) : 1126;
+    int l = 14, r = UI_LOCK_WIDTH - 15;
+    int w = r - l + 1, h = bot - top + 1;
+    if (w < 40 || h < 80) return;
+    if (style == 1) {
+        epd_draw_rect((EpdRect){l, top, w, h}, 0x58, fb);
+    } else if (style == 2) {
+        epd_draw_rect((EpdRect){l, top, w, h}, 0x30, fb);
+        epd_draw_rect((EpdRect){l + 5, top + 5, w - 10, h - 10}, 0x70, fb);
+    } else if (style == 3) {
+        epd_draw_rect((EpdRect){l + 4, top + 4, w - 8, h - 8}, 0x60, fb);
+        const int arm = 22;
+        ui_fill_rect_fast((EpdRect){l, top, arm, 3}, UI_GRAY_BLACK, fb);
+        ui_fill_rect_fast((EpdRect){l, top, 3, arm}, UI_GRAY_BLACK, fb);
+        ui_fill_rect_fast((EpdRect){r - arm + 1, top, arm, 3}, UI_GRAY_BLACK, fb);
+        ui_fill_rect_fast((EpdRect){r - 2, top, 3, arm}, UI_GRAY_BLACK, fb);
+        ui_fill_rect_fast((EpdRect){l, bot - 2, arm, 3}, UI_GRAY_BLACK, fb);
+        ui_fill_rect_fast((EpdRect){l, bot - arm + 1, 3, arm}, UI_GRAY_BLACK, fb);
+        ui_fill_rect_fast((EpdRect){r - arm + 1, bot - 2, arm, 3}, UI_GRAY_BLACK, fb);
+        ui_fill_rect_fast((EpdRect){r - 2, bot - arm + 1, 3, arm}, UI_GRAY_BLACK, fb);
+    } else if (style == 4) {
+        ui_fill_rect_fast((EpdRect){8, top, 5, h}, 0x38, fb);
+        ui_fill_rect_fast((EpdRect){16, top, 2, h}, 0x80, fb);
+        ui_hairline(fb, top, 24, UI_LOCK_WIDTH - 40, 0x60);
+        ui_hairline(fb, bot, 24, UI_LOCK_WIDTH - 40, 0x60);
+        ui_fill_rect_fast((EpdRect){r - 2, top, 2, h}, 0x90, fb);
+    }
+}
+
+static void apply_reader_night_overlay(uint8_t *fb) {
+    if (!fb || !app_settings_reader_night_mode()) return;
+    size_t bytes = fb_bytes();
+    for (size_t i = 0; i < bytes; ++i) fb[i] ^= 0xFFu;
+    if (s_reader_panel != READER_PANEL_NONE) draw_reader_panel(fb);
+}
+#endif
 static void draw_reader_outer(uint8_t *fb,size_t page) {
     ui_text_set_system_scale(false);
     if (!(s_reader_fullscreen && app_settings_reader_immersive())) ui_nav_status(fb);
@@ -3773,6 +3863,9 @@ static void draw_reader_outer(uint8_t *fb,size_t page) {
         ui_fill_round_rect(fb,back,23,0xe0);
         ui_text_box(fb,back,21,VI("Quay lại trang cũ", "返回跳转前"),EPD_DRAW_ALIGN_CENTER,false);
     }
+#if KIIKO_BOARD_METALIO47
+    draw_reader_page_border(fb);
+#endif
     draw_reader_panel(fb);
 }
 static void draw_reader(uint8_t *fb,size_t page) {
@@ -3985,6 +4078,7 @@ static void render(app_ctx_t* ctx, uint8_t* fb) {
         }
 #if KIIKO_BOARD_METALIO47
         draw_reader_cached(fb,s_page);
+        apply_reader_night_overlay(fb);
 #else
         draw_reader(fb, s_page);
 #endif
@@ -4504,6 +4598,7 @@ static app_redraw_t paint_reading(app_ctx_t* ctx, enum EpdDrawMode mode) {
     if(!s_toolbar&&!s_clear_confirm&&!s_reader_notice[0]&&!book_layout_page_image_count(s_page)&&
        !app_settings_book_background_path()[0])
         (void)reader_page_cache_store(s_page,book_layout_generation(),ctx->fb,fb_bytes(),s_page);
+    apply_reader_night_overlay(ctx->fb);
 #else
 #endif
     unlock_draw();
@@ -6657,10 +6752,41 @@ static app_redraw_t reader_panel_action(app_ctx_t* ctx, uint16_t x, uint16_t y) 
         return APP_REDRAW_NONE;
     }
     if (s_reader_panel == READER_PANEL_RULE_SETTINGS) {
+#if KIIKO_BOARD_METALIO47
+        if (y < 340) {
+            s_reader_panel = READER_PANEL_NONE;
+            return APP_REDRAW_PAGE;
+        }
+        if (ui_rect_hit((EpdRect){36, 369, 56, 56}, x, y) || ui_rect_hit((EpdRect){36, 1113, 612, 72}, x, y)) {
+            s_reader_panel = READER_PANEL_FONT_SETTINGS;
+            return APP_REDRAW_PAGE;
+        }
+        if (ui_rect_hit(rule_night_rect(), x, y)) {
+            app_settings_set_reader_night_mode(!app_settings_reader_night_mode());
+            invalidate_prep();
+            reader_page_cache_clear();
+            return APP_REDRAW_FULL;
+        }
+        if (ui_rect_hit(rule_focus_rect(), x, y)) {
+            bool next = !app_settings_reader_focus_mode();
+            app_settings_set_reader_focus_mode(next);
+            book_layout_set_focus_mode(next);
+            invalidate_prep();
+            reader_page_cache_clear();
+            return APP_REDRAW_PAGE;
+        }
+        for (int i = 0; i < 5; ++i) {
+            if (!ui_rect_hit(rule_border_rect(i), x, y)) continue;
+            app_settings_set_reader_border_style((uint8_t)i);
+            invalidate_prep();
+            return APP_REDRAW_PAGE;
+        }
+#else
         if (y < 729 || ui_rect_hit((EpdRect){36, 1113, 612, 72}, x, y)) {
             s_reader_panel = READER_PANEL_FONT_SETTINGS;
             return APP_REDRAW_PAGE;
         }
+#endif
         for (int i = 0; i < 3; ++i) {
             if (!ui_rect_hit(rule_style_rect(i), x, y)) continue;
             app_settings_set_book_reading_line((uint8_t)i);
@@ -7275,6 +7401,9 @@ static void on_enter(app_ctx_t* ctx) {
     book_layout_set_first_line_indent_adjust(app_settings_book_indent_adjust());
     book_layout_set_reading_line(app_settings_book_reading_line());
     book_layout_set_reading_line_offset(app_settings_book_reading_line_offset());
+#if KIIKO_BOARD_METALIO47
+    book_layout_set_focus_mode(app_settings_reader_focus_mode());
+#endif
     // 字体页可能刚改过书内字体开关；回正文时重排当前章，别让用户对着旧排版猜。
     // The font page may have just changed the embedded-face switch; re-typeset this chapter
     // so the reader is not left guessing at stale type.

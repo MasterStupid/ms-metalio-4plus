@@ -41,6 +41,8 @@ EpdRect book_layout_balanced_rect(EpdRect outer, int px, int tracking_px);
 void book_layout_set_reading_line(unsigned style);
 /// 阅读线相对默认位置上下移动 -8..+8 像素；负值上移。/ Move guide -8..+8 px; negative is up.
 void book_layout_set_reading_line_offset(int offset_px);
+/// Đọc tập trung (Bionic): tô đậm nửa đầu mỗi từ mà không đổi phân trang.
+void book_layout_set_focus_mode(bool enabled);
 /// 关闭插图时，排版跳过图片块，不为其保留页或正文空位。/ When false, omit image blocks without reserving pages or body space.
 void book_layout_set_images_visible(bool visible);
 /// 竖排：正文自上而下成列、列序自右向左，标点按竖排禁则处理，拉丁与括号转 90°，插图独占一页。

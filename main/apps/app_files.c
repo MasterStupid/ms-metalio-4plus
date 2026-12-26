@@ -843,6 +843,11 @@ static void open_selected(app_ctx_t *ctx) {
     } else if (!strcasecmp(ext, ".jpg") || !strcasecmp(ext, ".jpeg") || !strcasecmp(ext, ".png")) {
         extern const app_desc_t app_image;
         if (app_image_request_open(s_selected.path)) ctx->request_app = &app_image;
+#if KIIKO_BOARD_METALIO47
+    } else if (!strcasecmp(ext, ".mp3") || !strcasecmp(ext, ".wav")) {
+        extern const app_desc_t app_music;
+        if (app_music_request_open(s_selected.path)) ctx->request_app = &app_music;
+#endif
     } else if (!strcasecmp(ext, ".ttf") || !strcasecmp(ext, ".otf")) {
         if (ttf_font_open(s_selected.path) == ESP_OK) {
             app_settings_set_system_font_path(s_selected.path);

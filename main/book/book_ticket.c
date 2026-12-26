@@ -381,6 +381,23 @@ bool book_ticket_draw(uint8_t *fb, bool reader_background) {
     if (author[0]) ticket_heading(fb,lines>1?326:274,44,28,author);
     cover_draw(fb, gray, cover_width, cover_height, title);
     free(gray);
+#if KIIKO_BOARD_METALIO47
+    {
+        /* Framed reading status seal stamp inspired by dpReader Book Ticket */
+        const bool completed = progress_valid && progress.pct >= 99;
+        const bool reading = progress_valid && progress.pct > 0 && !completed;
+        const char *stamp = completed ? "ĐÃ HOÀN THÀNH" : reading ? "ĐANG ĐỌC" : "CHƯA ĐỌC";
+        EpdRect seal = {416, 672, 186, 56};
+        ui_fill_round_rect(fb, seal, 10, completed ? UI_GRAY_BLACK : UI_GRAY_WHITE);
+        ui_draw_round_rect(fb, seal, 10, UI_GRAY_BLACK);
+        ui_draw_round_rect(fb, (EpdRect){seal.x + 1, seal.y + 1, seal.width - 2, seal.height - 2},
+                           9, UI_GRAY_BLACK);
+        ui_draw_round_rect(fb, (EpdRect){seal.x + 5, seal.y + 5, seal.width - 10, seal.height - 10},
+                           6, completed ? UI_GRAY_WHITE : 0x50);
+        ui_text_box(fb, (EpdRect){seal.x + 8, seal.y + 10, seal.width - 16, seal.height - 20},
+                    18, stamp, EPD_DRAW_ALIGN_CENTER, completed);
+    }
+#endif
     ui_hairline(fb, 768, 82, 520, UI_GRAY_BLACK);
     char line[96];
     if (progress_valid) snprintf(line, sizeof(line), VI("Đã đọc %u%%  ·  Chương %u", "已读 %u%%  ·  第 %u 章"), progress.pct,

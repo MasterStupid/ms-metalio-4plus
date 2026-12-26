@@ -94,6 +94,14 @@ static bool app_settings_reader_vertical_turn(void){return true;}
 static bool app_settings_reader_power_turn(void){return true;}
 static bool app_settings_reader_immersive(void){return true;}
 static bool app_settings_reader_hide_images(void){return false;}
+#ifndef VI
+#define VI(vi, zh) (KIIKO_BOARD_METALIO47 ? (vi) : (zh))
+#endif
+#if KIIKO_BOARD_METALIO47
+static bool app_settings_reader_night_mode(void){return false;}
+static bool app_settings_reader_focus_mode(void){return false;}
+static unsigned app_settings_reader_border_style(void){return 0;}
+#endif
 '''
 unit+=function('ui_text_box',kit).replace('void ui_text_box(', 'static void actual_text_box(')+'\n'
 unit+=r'''

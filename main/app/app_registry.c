@@ -14,6 +14,11 @@ extern const app_desc_t app_image;
 extern const app_desc_t app_dashboard;
 extern const app_desc_t app_files;
 extern const app_desc_t app_device_settings;
+#if KIIKO_BOARD_METALIO47
+extern const app_desc_t app_music;
+extern const app_desc_t app_lunar;
+extern const app_desc_t app_games;
+#endif
 
 // 正式产品页面清单；工厂测试与历史示例不进入用户导航。
 // Production page registry; factory diagnostics and legacy examples are not user-navigable.
@@ -23,6 +28,11 @@ static const app_desc_t* const s_apps[] = {
     &app_files,
     &app_device_settings,
     &app_image,
+#if KIIKO_BOARD_METALIO47
+    &app_music,
+    &app_lunar,
+    &app_games,
+#endif
 };
 
 #define APP_COUNT ((int)(sizeof(s_apps) / sizeof(s_apps[0])))

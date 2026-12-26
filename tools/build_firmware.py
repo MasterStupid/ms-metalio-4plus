@@ -136,7 +136,7 @@ def export(build, output, board):
         if '.github.io/' in raw_origin.lower():
             raw_origin = raw_origin.lower()
         ota_origin = raw_origin.rstrip('/') + '/'
-        ota_notes = os.environ.get('MSTUPID_OTA_NOTES', '').strip() or f"Mstupid {identity['version']} — Tối ưu tiếng Việt (Be Vietnam Pro, Telex, NFC, UTC+7)"
+        ota_notes = os.environ.get('MSTUPID_OTA_NOTES', '').strip() or f"Mstupid {identity['version']} — Nghe nhạc MP3/WAV & BT BH1098G, 4 giao diện Trang chủ, Đêm/Focus/Viền trang, Lịch Âm VN & Kho Game"
         ota_feed = {
             'schema': 1,
             'version': identity['version'],

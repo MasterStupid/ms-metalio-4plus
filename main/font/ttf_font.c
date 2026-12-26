@@ -2816,6 +2816,9 @@ static uint8_t s_cover[256];
 static bool s_antialias = true;
 void ttf_set_antialias(bool enabled) { s_antialias = enabled; }
 bool ttf_get_antialias(void) { return s_antialias; }
+static bool s_bionic_focus = false;
+void ttf_set_bionic_focus(bool enabled) { s_bionic_focus = enabled; }
+bool ttf_get_bionic_focus(void) { return s_bionic_focus; }
 
 /* ---- 绘制 / Draw ---- */
 static void ttf_cover_lut_init(void) {
@@ -2834,6 +2837,48 @@ static void ttf_cover_lut_init(void) {
 static uint8_t mix_ink(uint8_t alpha, uint8_t fg, uint8_t bg) {
     if (!s_antialias) return alpha >= 128 ? fg : bg;
     return (uint8_t)(bg + s_cover[alpha] * ((int)fg - (int)bg) / 255);
+}
+
+static bool bionic_is_letter(uint32_t cp) {
+    if ((cp >= 'A' && cp <= 'Z') || (cp >= 'a' && cp <= 'z')) return true;
+    if (cp >= 0x00C0 && cp <= 0x024F && cp != 0x00D7 && cp != 0x00F7) return true;
+    if (cp >= 0x1E00 && cp <= 0x1EFF) return true;
+    return false;
+}
+
+static int bionic_prefix_len(const char *p) {
+    int count = 0;
+    while (*p && count < 32) {
+        const char *next = p;
+        uint32_t cp = decode_utf8(&next);
+        if (!bionic_is_letter(cp)) break;
+        ++count;
+        p = next;
+    }
+    if (count <= 0) return 0;
+    if (count <= 2) return 1;
+    if (count <= 4) return 2;
+    int pref = (count + 1) / 2;
+    return pref > 6 ? 6 : pref;
+}
+
+static void blit_glyph_ink(
+    uint8_t *framebuffer, int cursor_x, int y, const glyph_entry_t *glyph,
+    uint8_t fg, uint8_t bg, bool bold
+) {
+    if (!glyph || !glyph->bitmap) return;
+    int w = glyph->width, h = glyph->height;
+    int extra = bold ? 1 : 0;
+    for (int gy = 0; gy < h; ++gy) {
+        int yy = y - glyph->top + gy;
+        const uint8_t *row = glyph->bitmap + gy * w;
+        for (int gx = 0; gx < w + extra; ++gx) {
+            uint8_t alpha = gx < w ? row[gx] : 0;
+            if (bold && gx > 0 && row[gx - 1] > alpha) alpha = row[gx - 1];
+            if (alpha == 0) continue;
+            epd_draw_pixel(cursor_x + glyph->left + gx, yy, mix_ink(alpha, fg, bg) << 4, framebuffer);
+        }
+    }
 }
 
 void ttf_draw_text(
@@ -2860,24 +2905,22 @@ void ttf_draw_text_px(
     }
 
     const char* cursor = text;
+    int bionic_rem = 0;
+    bool bionic_in_word = false;
     while (*cursor != '\0') {
         run_apply((size_t)(cursor - text));
+        const char *char_start = cursor;
         uint32_t cp = decode_utf8(&cursor);
+        bool bold = false;
+        if (s_bionic_focus) {
+            if (bionic_is_letter(cp)) {
+                if (!bionic_in_word) { bionic_in_word = true; bionic_rem = bionic_prefix_len(char_start); }
+                if (bionic_rem > 0) { bold = true; --bionic_rem; }
+            } else { bionic_in_word = false; bionic_rem = 0; }
+        }
         const glyph_entry_t* glyph = get_glyph(cp, pixel_height);
         if (glyph == NULL) continue;
-
-        if (glyph->bitmap != NULL) {
-            for (int gy = 0; gy < glyph->height; gy++) {
-                int yy = y - glyph->top + gy;
-                for (int gx = 0; gx < glyph->width; gx++) {
-                    uint8_t alpha = glyph->bitmap[gy * glyph->width + gx];
-                    if (alpha == 0) continue;
-                    epd_draw_pixel(
-                        cursor_x + glyph->left + gx, yy, mix_ink(alpha, fg, bg) << 4, framebuffer
-                    );
-                }
-            }
-        }
+        blit_glyph_ink(framebuffer, cursor_x, y, glyph, fg, bg, bold);
         cursor_x += glyph->advance_x;
     }
 }
@@ -2923,22 +2966,22 @@ void ttf_draw_text_px_spaced(
     warm_runs(pixel_height, text);
     int cursor_x = x;
     const char* cursor = text;
+    int bionic_rem = 0;
+    bool bionic_in_word = false;
     while (*cursor != '\0') {
         run_apply((size_t)(cursor - text));
+        const char *char_start = cursor;
         uint32_t cp = decode_utf8(&cursor);
+        bool bold = false;
+        if (s_bionic_focus) {
+            if (bionic_is_letter(cp)) {
+                if (!bionic_in_word) { bionic_in_word = true; bionic_rem = bionic_prefix_len(char_start); }
+                if (bionic_rem > 0) { bold = true; --bionic_rem; }
+            } else { bionic_in_word = false; bionic_rem = 0; }
+        }
         const glyph_entry_t* glyph = get_glyph(cp, pixel_height);
         if (glyph == NULL) continue;
-        if (glyph->bitmap != NULL) {
-            for (int gy = 0; gy < glyph->height; gy++) {
-                int yy = y - glyph->top + gy;
-                for (int gx = 0; gx < glyph->width; gx++) {
-                    uint8_t alpha = glyph->bitmap[gy * glyph->width + gx];
-                    if (alpha == 0) continue;
-                    epd_draw_pixel(cursor_x + glyph->left + gx, yy,
-                                   mix_ink(alpha, fg, bg) << 4, framebuffer);
-                }
-            }
-        }
+        blit_glyph_ink(framebuffer, cursor_x, y, glyph, fg, bg, bold);
         cursor_x += glyph->advance_x;
         if (*cursor) cursor_x += tracking_px;
     }
@@ -3270,20 +3313,21 @@ void ttf_draw_text_px_fitted(
     int distributed = 0;
     int adjusted = 0, cursor_x = x;
     cursor = text;
+    int bionic_rem = 0;
+    bool bionic_in_word = false;
     while (*cursor) {
         run_apply((size_t)(cursor - text));
+        const char *char_start = cursor;
         uint32_t cp = decode_utf8(&cursor);
-        const glyph_entry_t* glyph = get_glyph(cp, pixel_height);
-        if (glyph && glyph->bitmap) {
-            for (int gy = 0; gy < glyph->height; ++gy) {
-                int yy = y - glyph->top + gy;
-                for (int gx = 0; gx < glyph->width; ++gx) {
-                    uint8_t alpha = glyph->bitmap[gy * glyph->width + gx];
-                    if (alpha) epd_draw_pixel(cursor_x + glyph->left + gx, yy,
-                                              mix_ink(alpha, fg, bg) << 4, framebuffer);
-                }
-            }
+        bool bold = false;
+        if (s_bionic_focus) {
+            if (bionic_is_letter(cp)) {
+                if (!bionic_in_word) { bionic_in_word = true; bionic_rem = bionic_prefix_len(char_start); }
+                if (bionic_rem > 0) { bold = true; --bionic_rem; }
+            } else { bionic_in_word = false; bionic_rem = 0; }
         }
+        const glyph_entry_t* glyph = get_glyph(cp, pixel_height);
+        blit_glyph_ink(framebuffer, cursor_x, y, glyph, fg, bg, bold);
         if (glyph) cursor_x += glyph->advance_x;
         if (*cursor) {
             const char* peek = cursor;

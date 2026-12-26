@@ -145,7 +145,7 @@ def stage(output: Path, package_dir: Path | None = None, usb_zip: Path | None = 
             break
 
     # Primary OTA feed (root)
-    ota_notes = f"Mstupid {version} — Tối ưu tiếng Việt (Be Vietnam Pro, Telex, NFC, UTC+7)"
+    ota_notes = f"Mstupid {version} — Nghe nhạc MP3/WAV & BT BH1098G, 4 giao diện Trang chủ, Đêm/Focus/Viền trang, Lịch Âm VN & Kho Game"
     ota_feed_src = package_dir / "mstupid-s31-update.json"
     if ota_feed_src.is_file():
         ota_notes = json.loads(ota_feed_src.read_text(encoding="utf-8")).get("notes", "").strip() or ota_notes

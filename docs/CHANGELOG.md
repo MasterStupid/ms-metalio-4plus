@@ -1,5 +1,13 @@
 # 版本变更 / Changelog
 
+## Mstupid Metalio S31 0.3.0 · Music Player, Home Themes, Reader Upgrades, Lunar Calendar & Games
+
+- **MP3/WAV Music Player & BH1098G Bluetooth Audio (`components/metalio_audio/`, `main/apps/app_music.c`):** Added offline MP3 (`dr_mp3`, MIT-0) & WAV playback with Q16.16 resampling to 16 kHz I2S0 slave for the onboard BH1098G codec + `NS4150B` speaker (`FCA9555 P0.4`), 3 audio output modes (`Loa ngoài`, `Tai nghe BT TX` scan/connect/disconnect, `Loa BT RX`), background playback while reading, sleep timer, Pocket Lock (double-tap unlock), ID3v2/ID3v1 tags, SD media-loss / sleep safety hooks, and Wi-Fi `/music-upload` to `/sdcard/music`.
+- **4 Home Themes & Book Ticket Status Stamps (`main/apps/app_dashboard.c`, `main/book/book_ticket.c`):** Added 4 selectable Home layouts (`Khung cửa sổ`, `Nhật Ký`, `Đầy đủ`, `Tối giản`) switchable live on Home or via Settings, a 4-pill Quick-Launch Dock (`Nghe nhạc`, `Lịch Âm`, `Kho Game`, `Truyền tệp`), and framed reading status stamps (`ĐANG ĐỌC` / `ĐÃ HOÀN THÀNH` / `CHƯA ĐỌC`) on the lock-screen Book Ticket.
+- **Reader Night Mode, Focus Reading & Page Borders (`main/apps/app_book.c`, `main/book/book_layout.c`, `main/font/ttf_font.c`):** Added Night Mode (black background, white text without breaking 4-slot page cache), Vietnamese/English Bionic Focus Reading (bold word prefixes without changing layout or pagination), and 5 crisp vector Page Border styles (`Tắt / Mảnh / Đôi / Cổ điển / Đóng gáy`).
+- **Offline Vietnamese Lunar Calendar & E-Ink Game Suite (`main/apps/vi_lunar.h`, `app_lunar.c`, `game_engines.h`, `app_games.c`):** Added offline UTC+7 Vietnamese Lunar Calendar (Hoàng Lịch bloc + monthly grid, Can Chi, 24 Tiết khí, 6 Giờ Hoàng Đạo, Vietnamese holidays) and 3 E-Ink games (`2048` with NVS best + Undo, `Sudoku` 3 difficulties + Hint + conflict indicator, `Cờ Caro 13×13` vs tactical AI).
+- **Web Flasher Redesign (`flash/`):** Rebuilt the GitHub Pages Web Flasher with an editorial E-Ink showcase, interactive 6-screen Metalio device preview, 6-pillar feature grid, changelog modal, 3-step USB flashing flow with mandatory safety confirmation, and troubleshooting guide while retaining full `esptool-js` v0.8.0 ESP32-S31 SHA-256 and header validation.
+
 ## Mstupid Metalio S31 0.2.0 · Deep Vietnamese Optimization
 
 - **Vietnamese default & online fonts:** Replaced the `metalio47` built-in UI/fallback font with **Be Vietnam Pro Medium** (134/134 Vietnamese glyphs, OFL 1.1) and curated 5 verified Vietnamese E-Ink online fonts (`Literata`, `Lora`, `Bitter`, `Be Vietnam Pro`, `Noto Serif`) with SHA-256 verification.

@@ -83,6 +83,9 @@ static void app_transfer_request_wifi_setup(void){++wifi_requests;}
 static bool ble_pt_pop_raw(ble_pt_raw_t*p){(void)p;return false;}
 static bool app_settings_home_full_refresh(void){return home_full;}
 static void app_settings_set_home_full_refresh(bool v){home_full=v;}
+static uint8_t home_theme;
+static inline uint8_t app_settings_home_theme(void){return home_theme;}
+static inline void app_settings_set_home_theme(uint8_t v){home_theme=v;}
 static void profile_editor_open(bool signature){assert(signature);++profile_edits;}
 #define UI_NAV_TOP 1096
 #define UI_NAV_REFRESH_END 1088

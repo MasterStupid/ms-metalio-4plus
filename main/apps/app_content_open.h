@@ -30,6 +30,7 @@ void app_device_settings_resume_lock_style(void);
 bool app_book_volume_key(app_ctx_t *ctx, int direction, app_redraw_t *redraw);
 /// 仅当前正文允许AI书签，复用原书签保存/提示。/ AI bookmark only on the visible reader body, using existing persistence/notices.
 bool app_book_ai_bookmark(void);
+bool app_music_request_open(const char *path);
 #endif
 /// 模式/对比度变化时释放旧格式封面；绘制前由主循环一次调用。/ Drop obsolete cover formats once on mode/contrast changes, before drawing.
 void app_book_cover_mode_changed(void);

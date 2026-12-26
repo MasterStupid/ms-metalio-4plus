@@ -33,3 +33,5 @@ int ttf_draw_text_px_rotated(uint8_t* fb, int x, int y, int px, const char* text
 int ttf_draw_text_px_vertical(uint8_t* fb, int x, int y, int px, const char* text,
                               int tracking_px, uint8_t fg, uint8_t bg);
 int ttf_vertical_text_height_px(int px, const char* text, int tracking_px);
+static inline void ttf_set_bionic_focus(bool enabled) { (void)enabled; }
+static inline bool ttf_get_bionic_focus(void) { return false; }

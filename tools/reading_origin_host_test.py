@@ -14,7 +14,15 @@ unit=r'''
 #include <stdio.h>
 #include <string.h>
 typedef struct {int x,y,width,height;} EpdRect;
-typedef struct {int now_ms,leaf;} app_ctx_t;
+typedef struct {int unused;} app_desc_t;
+typedef struct {int now_ms,leaf; const app_desc_t *request_app;} app_ctx_t;
+const app_desc_t app_music={0}, app_lunar={0}, app_games={0}, app_transfer={0};
+static int metalio_haptic_click(void){return 0;}
+static uint8_t s_home_theme_stub=0;
+static uint8_t app_settings_home_theme(void){return s_home_theme_stub;}
+static void app_settings_set_home_theme(uint8_t t){s_home_theme_stub=t;}
+static EpdRect home_theme_pill_rect(void){return(EpdRect){246,95,140,46};}
+static EpdRect home_dock_rect(int i){return(EpdRect){36+i*156,1006,144,74};}
 typedef enum {APP_REDRAW_NONE,APP_REDRAW_AREA,APP_REDRAW_PAGE,APP_REDRAW_FULL} app_redraw_t;
 enum {HOME_ROOT,HOME_COMPONENT,HOME_GOAL,HOME_TIME,READING,SHELF};
 enum {UI_GESTURE_PRESS,UI_GESTURE_MOVE,UI_GESTURE_TAP,UI_GESTURE_LONG_PRESS,UI_GESTURE_SWIPE_L,UI_GESTURE_SWIPE_R,UI_GESTURE_SWIPE_U};
@@ -87,7 +95,7 @@ int main(void){app_ctx_t ctx={0};
  ev.type=UI_GESTURE_TAP;nav=-1;on_gesture(&ctx,&ev);assert(nav==-1&&open_calls==old);
  strcpy(book.path,"/sdcard/books/Novel/a.epub");fail_open=true;ev.type=UI_GESTURE_PRESS;on_gesture(&ctx,&ev);
  ev.type=UI_GESTURE_TAP;assert(on_gesture(&ctx,&ev)==APP_REDRAW_AREA&&nav==-1);fail_open=false;
- assert(!strcmp(reader_key_label(APP_READER_KEY_HOME),"返回主页"));
+ assert(!strcmp(reader_key_label(APP_READER_KEY_HOME),"返回主页")||!strcmp(reader_key_label(APP_READER_KEY_HOME),"Về Trang chủ"));
  for(int via_key=0;via_key<2;++via_key)for(int from_home=0;from_home<2;++from_home){
   s_view=READING;s_reader_panel=READER_PANEL_TOOLS;s_reader_return_home=from_home;
   nav=-1;ctx.leaf=99;int before=freed;

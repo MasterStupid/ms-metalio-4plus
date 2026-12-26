@@ -403,7 +403,11 @@ static int settings_main_row_height(void) {
 #else
 #define SETTINGS_DISPLAY_ROWS 7
 #endif
+#if KIIKO_BOARD_METALIO47
+#define SETTINGS_PERSONAL_ROWS 5
+#else
 #define SETTINGS_PERSONAL_ROWS 4
+#endif
 #if KIIKO_BOARD_METALIO47
 #define SETTINGS_MAINTENANCE_ROWS 6
 #else
@@ -1736,11 +1740,20 @@ static void render_content(app_ctx_t *ctx, uint8_t *fb) {
     setting_group(fb,SETTINGS_DISPLAY_Y-49,VI("Hiển thị & Nguồn", "显示"),SETTINGS_DISPLAY_Y,
                   display_icons,display_labels,display_values,SETTINGS_DISPLAY_ROWS);
     snprintf(signature,sizeof(signature),"%s",app_settings_status_signature()[0]?app_settings_status_signature():VI("Chưa cài", "未设置"));
+#if KIIKO_BOARD_METALIO47
+    static const char *const home_theme_names[4]={"Khung cửa sổ","Nhật Ký","Đầy đủ","Tối giản"};
+    const char *personal_labels[]={VI("Kiểu tủ sách", "书架样式"),VI("Kiểu màn hình khóa", "锁屏样式"),VI("Mật khẩu khóa máy", "锁屏密码"),VI("Chữ ký thanh trạng thái", "状态栏签名"),"Giao diện Trang chủ"};
+    const char *personal_values[]={app_settings_shelf_style()==5?VI("Danh sách", "列表书架"):app_settings_shelf_style()==6?VI("Kệ kính mờ", "液态玻璃书架"):app_settings_shelf_style()==1?VI("Kệ gỗ tối", "深色书轨"):VI("Kệ Acrylic", "亚克力书架"),
+        app_settings_lock_style()==3?VI("PNG trong suốt", "透明书封"):app_settings_lock_style()==2?VI("Ghép bìa tủ sách", "书架拼贴"):app_settings_lock_style()==1?VI("Ảnh nền", "壁纸"):VI("Thẻ đọc sách", "阅读票根"),
+        lock_pin_enabled()?VI("Đang bật", "已开启"):VI("Đang tắt", "已关闭"),signature,home_theme_names[app_settings_home_theme()&3u]};
+    const int personal_icons[]={4,5,16,10,4};
+#else
     const char *personal_labels[]={VI("Kiểu tủ sách", "书架样式"),VI("Kiểu màn hình khóa", "锁屏样式"),VI("Mật khẩu khóa máy", "锁屏密码"),VI("Chữ ký thanh trạng thái", "状态栏签名")};
     const char *personal_values[]={app_settings_shelf_style()==5?VI("Danh sách", "列表书架"):app_settings_shelf_style()==6?VI("Kệ kính mờ", "液态玻璃书架"):app_settings_shelf_style()==1?VI("Kệ gỗ tối", "深色书轨"):VI("Kệ Acrylic", "亚克力书架"),
         app_settings_lock_style()==3?VI("PNG trong suốt", "透明书封"):app_settings_lock_style()==2?VI("Ghép bìa tủ sách", "书架拼贴"):app_settings_lock_style()==1?VI("Ảnh nền", "壁纸"):VI("Thẻ đọc sách", "阅读票根"),
         lock_pin_enabled()?VI("Đang bật", "已开启"):VI("Đang tắt", "已关闭"),signature};
     const int personal_icons[]={4,5,16,10};
+#endif
     setting_group(fb,SETTINGS_PERSONAL_Y-49,VI("Cá nhân hoá", "个性化功能"),SETTINGS_PERSONAL_Y,
                   personal_icons,personal_labels,personal_values,SETTINGS_PERSONAL_ROWS);
 #if KIIKO_BOARD_METALIO47
@@ -2811,7 +2824,10 @@ static app_redraw_t on_gesture(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
         if(row==0) {s_page=SETTINGS_SHELF_STYLE;s_style_scroll=0;}
         else if(row==1)s_page=SETTINGS_LOCK_STYLE;
         else if(row==2){s_page=SETTINGS_LOCK_PIN;s_notice[0]=0;}
-        else profile_editor_open(true);
+        else if(row==3)profile_editor_open(true);
+#if KIIKO_BOARD_METALIO47
+        else app_settings_set_home_theme((uint8_t)((app_settings_home_theme()+1u)%4u));
+#endif
         return APP_REDRAW_PAGE;
     }
     if(y>=SETTINGS_MAINTENANCE_Y && y<SETTINGS_MAINTENANCE_Y+SETTINGS_MAINTENANCE_ROWS*SETTINGS_ROW_H) {

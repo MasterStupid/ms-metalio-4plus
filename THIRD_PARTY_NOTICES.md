@@ -34,6 +34,7 @@ remain in the source. This project is not an official MindReset release.
 | Embedded Noto Sans SC Medium font subset and compressed common-Han bitmaps | SIL OFL-1.1 | [Font license](main/assets/OFL-Noto.txt) |
 | Embedded Vietnamese UI font **Be Vietnam Pro** (`boards/metalio47/src/main/assets/builtin.ttf`) and curated online Vietnamese reading fonts (**Literata**, **Lora**, **Bitter**, **Noto Serif**) from [google/fonts](https://github.com/google/fonts) | SIL OFL-1.1 | [Be Vietnam Pro OFL](licenses/OFL-BeVietnamPro.txt); per-font OFL texts embedded in `boards/metalio47/src/main/font/online_font_catalog.inc` |
 | [esptool-js](https://github.com/espressif/esptool-js) browser ESP32-S31 flasher (`flash/app.js`) | Apache-2.0 | [Apache-2.0 license](licenses/Apache-2.0.txt) |
+| [dr_mp3 (`mackron/dr_libs`)](https://github.com/mackron/dr_libs) single-header MP3 decoder (`components/metalio_audio/third_party/dr_mp3.h`, commit `dfbebc36e7a17a0f9511798c1bd77d96f0e74413`) | Public Domain / MIT-0 | [MIT-0 / Unlicense](licenses/MIT0-dr_libs.txt) |
 | [ESP Web Tools](https://github.com/esphome/esp-web-tools) browser flasher | Apache-2.0 | [Bundled web tool license](flash/vendor/LICENSE) |
 | Espressif TinyUSB component | Apache-2.0 | [Component license](components/espressif__esp_tinyusb/LICENSE) |
 

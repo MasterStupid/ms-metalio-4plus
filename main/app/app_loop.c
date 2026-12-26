@@ -52,6 +52,7 @@
 #if KIIKO_BOARD_METALIO47
 #include "anti_fade.h"
 #include "sd_recovery.h"
+#include "metalio_audio.h"
 #else
 #endif
 #include "auto_lock.h"
@@ -853,6 +854,7 @@ static bool poll_media(app_ctx_t* ctx, const app_desc_t* current,
         if (changed) {
             // 部分句柄可能已恢复，必须全部释放，不能带着旧VFS句柄重挂。
             // Partial resumes may own live descriptors: close all before replacing the VFS session.
+            metalio_audio_on_media_lost();
             if (current->on_media_lost) current->on_media_lost(ctx);
             book_close();ttf_font_close_embedded();ttf_font_unload();
             (void)ttf_font_open_builtin();ui_text_set_system_font(false);
@@ -913,6 +915,9 @@ static bool poll_media(app_ctx_t* ctx, const app_desc_t* current,
 #endif
     }
     *invalidated = true;
+#if KIIKO_BOARD_METALIO47
+    metalio_audio_on_media_lost();
+#endif
     if (current->on_media_lost) current->on_media_lost(ctx);
     if (ttf_font_ready() && !ttf_font_is_builtin()) ttf_font_open_builtin();
     ui_text_set_system_font(false);
@@ -926,6 +931,7 @@ static bool poll_media(app_ctx_t* ctx, const app_desc_t* current,
 static void prepare_lock(app_ctx_t *ctx, const app_desc_t *current, bool feedback) {
 #if KIIKO_BOARD_METALIO47
     const int64_t started_at = esp_timer_get_time();
+    metalio_audio_prepare_sleep();
 #endif
     if (feedback) app_lock_feedback(ctx->hl);
     if (current->on_before_lock) current->on_before_lock(ctx);
@@ -1720,7 +1726,7 @@ void app_loop_run(const app_loop_config_t* config) {
         if (ble_input != last_ble_input) { last_ble_input = ble_input; last_input_ms = ctx.now_ms; }
         unsigned requested_idle = app_settings_auto_lock_minutes();
 #if KIIKO_BOARD_METALIO47
-        bool idle_blocked = app_sd_recovery_busy() || usb_storage_active() || app_download_active() || wifi_busy || current == &app_transfer ||
+        bool idle_blocked = app_sd_recovery_busy() || usb_storage_active() || app_download_active() || wifi_busy || current == &app_transfer || metalio_audio_is_active() ||
 #else
         bool idle_blocked = usb_storage_active() || wifi_busy || current == &app_transfer ||
 #endif

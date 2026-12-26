@@ -47,6 +47,8 @@
 #include "book_cover.h"
 #if KIIKO_BOARD_METALIO47
 #include "metalio_cover_cache.h"
+#include "metalio_audio.h"
+#include "vi_lunar.h"
 #else
 #endif
 #include "book_cover_jobs.h"
@@ -446,6 +448,9 @@ static ui_home_clock_style_t clock_style(app_home_component_t component) {
     }
 }
 static void clock_draw_region(uint8_t *fb,EpdRect bounds,const struct tm *date,bool binary,ui_home_clock_style_t style,EpdRect clip,unsigned phase){
+#if KIIKO_BOARD_METALIO47
+    if(s_view==HOME_ROOT&&(app_settings_home_theme()==1||app_settings_home_theme()==3))return;
+#endif
     clock_trail_t *trail=s_view==HOME_TIME?&s_time_trail:&s_widget_trail;
     int64_t stamp=date_stamp(date);
     if(style!=UI_HOME_CLOCK_KEHAI){trail->valid=false;ui_home_clock_phase_draw_region(fb,bounds,date,binary,style,clip,phase);return;}
@@ -627,6 +632,225 @@ static int title_lines(uint8_t *fb,const char *text,uint8_t background) {
     for(unsigned i=0;i<2;++i)if(lines[i][0])ui_text_fixed_context_aa_vc(fb,264,312+44*i,px,lines[i],text,EPD_DRAW_ALIGN_LEFT,0,background);
     return lines[1][0]?2:1;
 }
+#if KIIKO_BOARD_METALIO47
+static EpdRect home_theme_pill_rect(void) { return (EpdRect){246, 95, 140, 46}; }
+static EpdRect home_dock_rect(int i) { return (EpdRect){36 + i * 156, 1006, 144, 74}; }
+
+static void draw_dock_icon(uint8_t *fb, int cx, int cy, int kind) {
+    if (kind == 0) {
+        /* Beamed music note */
+        epd_fill_circle(cx - 7, cy + 7, 4, UI_GRAY_BLACK, fb);
+        epd_fill_circle(cx + 6, cy + 5, 4, UI_GRAY_BLACK, fb);
+        ui_fill_rect_fast((EpdRect){cx - 4, cy - 10, 2, 17}, UI_GRAY_BLACK, fb);
+        ui_fill_rect_fast((EpdRect){cx + 9, cy - 12, 2, 17}, UI_GRAY_BLACK, fb);
+        epd_draw_line(cx - 4, cy - 10, cx + 10, cy - 12, UI_GRAY_BLACK, fb);
+        epd_draw_line(cx - 4, cy - 9, cx + 10, cy - 11, UI_GRAY_BLACK, fb);
+        epd_draw_line(cx - 4, cy - 8, cx + 10, cy - 10, UI_GRAY_BLACK, fb);
+    } else if (kind == 1) {
+        /* Calendar leaf */
+        epd_draw_rect((EpdRect){cx - 11, cy - 9, 22, 20}, UI_GRAY_BLACK, fb);
+        ui_fill_rect_fast((EpdRect){cx - 11, cy - 9, 22, 6}, UI_GRAY_BLACK, fb);
+        ui_fill_rect_fast((EpdRect){cx - 6, cy - 12, 2, 5}, UI_GRAY_BLACK, fb);
+        ui_fill_rect_fast((EpdRect){cx + 4, cy - 12, 2, 5}, UI_GRAY_BLACK, fb);
+        ui_fill_rect_fast((EpdRect){cx - 6, cy + 1, 4, 4}, UI_GRAY_BLACK, fb);
+        ui_fill_rect_fast((EpdRect){cx + 2, cy + 1, 4, 4}, UI_GRAY_BLACK, fb);
+    } else if (kind == 2) {
+        /* 2x2 puzzle/game tiles */
+        ui_fill_rect_fast((EpdRect){cx - 10, cy - 10, 9, 9}, UI_GRAY_BLACK, fb);
+        epd_draw_rect((EpdRect){cx + 1, cy - 10, 9, 9}, UI_GRAY_BLACK, fb);
+        epd_draw_rect((EpdRect){cx - 10, cy + 1, 9, 9}, UI_GRAY_BLACK, fb);
+        ui_fill_rect_fast((EpdRect){cx + 1, cy + 1, 9, 9}, 0x50, fb);
+    } else {
+        /* Wi-Fi upload arrow */
+        epd_draw_line(cx, cy - 10, cx, cy + 6, UI_GRAY_BLACK, fb);
+        epd_draw_line(cx + 1, cy - 10, cx + 1, cy + 6, UI_GRAY_BLACK, fb);
+        epd_draw_line(cx, cy - 10, cx - 7, cy - 3, UI_GRAY_BLACK, fb);
+        epd_draw_line(cx + 1, cy - 10, cx + 8, cy - 3, UI_GRAY_BLACK, fb);
+        ui_fill_rect_fast((EpdRect){cx - 10, cy + 9, 21, 2}, UI_GRAY_BLACK, fb);
+    }
+}
+
+static void draw_home_dock(uint8_t *fb) {
+    bool playing = metalio_audio_is_active();
+    char lunar_sub[28] = "Hoàng Lịch";
+    if (s_reading_days_valid) {
+        vi_lunar_date_t ld = vi_lunar_from_solar(s_date.tm_mday, s_date.tm_mon + 1, s_date.tm_year + 1900);
+        snprintf(lunar_sub, sizeof(lunar_sub), "%d/%d ÂL", ld.lunar_day, ld.lunar_month);
+    }
+    const char *titles[4] = {"Nghe nhạc", "Lịch Âm", "Kho Game", "Truyền tệp"};
+    const char *subs[4] = {playing ? "Đang phát" : "MP3 / BT", lunar_sub, "2048 · Caro", "Wi-Fi / Web"};
+    for (int i = 0; i < 4; ++i) {
+        EpdRect r = home_dock_rect(i);
+        bool active = (i == 0 && playing);
+        ui_fill_round_rect(fb, r, 18, active ? 0xe0 : 0xf4);
+        ui_draw_control_frame(fb, r, 18, active ? UI_GRAY_BLACK : 0x70);
+        draw_dock_icon(fb, r.x + 26, r.y + r.height / 2, i);
+        ui_text_box(fb, (EpdRect){r.x + 44, r.y + 10, r.width - 50, 28}, 18, titles[i], EPD_DRAW_ALIGN_LEFT, false);
+        ui_text_box(fb, (EpdRect){r.x + 44, r.y + 39, r.width - 50, 24}, 15, subs[i], EPD_DRAW_ALIGN_LEFT, false);
+    }
+}
+
+static void draw_home_theme_pill(uint8_t *fb, uint8_t theme) {
+    static const char *const short_names[4] = {"Cửa sổ", "Nhật Ký", "Đầy đủ", "Tối giản"};
+    EpdRect pill = home_theme_pill_rect();
+    ui_fill_round_rect(fb, pill, 22, 0xe8);
+    ui_draw_control_frame(fb, pill, 22, 0x60);
+    char txt[32];
+    snprintf(txt, sizeof(txt), "Mẫu: %s", short_names[theme & 3u]);
+    ui_text_box(fb, (EpdRect){pill.x + 8, pill.y + 6, pill.width - 16, pill.height - 12},
+                17, txt, EPD_DRAW_ALIGN_CENTER, false);
+}
+
+static void draw_shadow_window_card(uint8_t *fb) {
+    /* Architectural sunlit window louver stripes across the card header */
+    EpdRect card = {36, 184, 612, 378};
+    ui_fill_round_rect(fb, card, 24, 0xff);
+    for (int s = 0; s < 5; ++s) {
+        int x0 = 420 + s * 42;
+        for (int dy = 0; dy < 72; ++dy) {
+            int sx = x0 + dy / 2;
+            if (sx >= 638) break;
+            int w = 18;
+            if (sx + w > 642) w = 642 - sx;
+            if (w > 0) ui_fill_rect_fast((EpdRect){sx, 190 + dy, w, 1}, 0xe8, fb);
+        }
+    }
+    home_frame(fb, card, 24);
+    ui_draw_round_rect(fb, (EpdRect){42, 190, 600, 366}, 20, 0x90);
+    char banner[96];
+    if (s_reading_days_valid) {
+        vi_lunar_date_t ld = vi_lunar_from_solar(s_date.tm_mday, s_date.tm_mon + 1, s_date.tm_year + 1900);
+        snprintf(banner, sizeof(banner), "%s · %02d/%02d · %d/%d ÂL (%s %s)",
+                 vi_lunar_weekday_short(ld.weekday), ld.solar_day, ld.solar_month,
+                 ld.lunar_day, ld.lunar_month,
+                 vi_lunar_can_name(ld.year_can), vi_lunar_chi_name(ld.year_chi));
+    } else {
+        snprintf(banner, sizeof(banner), "Đọc gần đây · Mstupid E-Ink");
+    }
+    label_on(fb, 60, 224, 22, banner, EPD_DRAW_ALIGN_LEFT, 0x30, 0xff);
+    ui_draw_separator(fb, 254, 60, 564, 0x60);
+    home_book_t *b = featured();
+    if (b->path[0]) {
+        char val[48];
+        draw_cover(fb, b, (EpdRect){60, continue_card_pressed() ? 274 : 278, 176, 240});
+        int rows = title_lines(fb, b->title, 0xff);
+        if (b->author[0]) {
+            char author[128]; snprintf(author, sizeof(author), "%s", b->author);
+            fit(author, 24, 358);
+            label_on(fb, 264, rows == 2 ? 406 : 367, 24, author, EPD_DRAW_ALIGN_LEFT, 0x50, 0xff);
+        }
+        snprintf(val, sizeof(val), "Đã đọc %u%%", b->has_progress ? b->progress.pct : 0);
+        label_on(fb, 264, 482, 24, val, EPD_DRAW_ALIGN_LEFT, 0x20, 0xff);
+        label_on(fb, 622, 482, 23, "Đọc tiếp ›", EPD_DRAW_ALIGN_RIGHT, 0, 0xff);
+        EpdRect track = {264, 511, 358, 8}; ui_fill_round_rect(fb, track, 4, 0xcc);
+        track.width = 358 * (b->has_progress ? b->progress.pct : 0) / 100;
+        if (track.width) ui_fill_round_rect(fb, track, 4, 0x20);
+    } else {
+        label_on(fb, 342, 404, 23, "Mở một cuốn sách để đọc tiếp tại đây", EPD_DRAW_ALIGN_CENTER, 0x50, 0xff);
+    }
+}
+
+static void draw_lunar_mini_card(uint8_t *fb, EpdRect box) {
+    ui_fill_round_rect(fb, box, 22, 0xff);
+    ui_draw_control_frame(fb, box, 22, 0x50);
+    ui_fill_round_rect(fb, (EpdRect){box.x, box.y, box.width, 46}, 22, 0x20);
+    ui_fill_rect_fast((EpdRect){box.x, box.y + 24, box.width, 22}, 0x20, fb);
+    char hdr[48], l1[64], l2[64];
+    if (s_reading_days_valid) {
+        vi_lunar_date_t ld = vi_lunar_from_solar(s_date.tm_mday, s_date.tm_mon + 1, s_date.tm_year + 1900);
+        snprintf(hdr, sizeof(hdr), "THÁNG %d / %d", ld.solar_month, ld.solar_year);
+        label_on(fb, box.x + box.width / 2, box.y + 23, 19, hdr, EPD_DRAW_ALIGN_CENTER, 0xff, 0x20);
+        char daybuf[12]; snprintf(daybuf, sizeof(daybuf), "%02d", ld.solar_day);
+        label_on(fb, box.x + box.width / 2, box.y + 114, 72, daybuf, EPD_DRAW_ALIGN_CENTER, 0, 0xff);
+        label_on(fb, box.x + box.width / 2, box.y + 168, 22, vi_lunar_weekday_name(ld.weekday), EPD_DRAW_ALIGN_CENTER, 0x30, 0xff);
+        ui_hairline(fb, box.y + 198, box.x + 24, box.width - 48, 0xb0);
+        snprintf(l1, sizeof(l1), "%d/%d%s ÂL", ld.lunar_day, ld.lunar_month, ld.is_leap ? " (N)" : "");
+        label_on(fb, box.x + box.width / 2, box.y + 226, 25, l1, EPD_DRAW_ALIGN_CENTER, 0, 0xff);
+        snprintf(l2, sizeof(l2), "Năm %s %s · %s",
+                 vi_lunar_can_name(ld.year_can), vi_lunar_chi_name(ld.year_chi),
+                 vi_lunar_tiet_khi_name(ld.tiet_khi));
+        fit(l2, 18, box.width - 28);
+        label_on(fb, box.x + box.width / 2, box.y + 260, 18, l2, EPD_DRAW_ALIGN_CENTER, 0x50, 0xff);
+        const char *hol = vi_lunar_holiday(&ld);
+        if (hol) {
+            EpdRect tag = {box.x + 22, box.y + 286, box.width - 44, 34};
+            ui_fill_round_rect(fb, tag, 14, 0xe0);
+            ui_text_box(fb, tag, 17, hol, EPD_DRAW_ALIGN_CENTER, false);
+        }
+    } else {
+        label_on(fb, box.x + box.width / 2, box.y + 23, 19, "HOÀNG LỊCH VN", EPD_DRAW_ALIGN_CENTER, 0xff, 0x20);
+        label_on(fb, box.x + box.width / 2, box.y + 156, 21, "Cài ngày giờ để xem lịch", EPD_DRAW_ALIGN_CENTER, 0x50, 0xff);
+    }
+    unsigned sec = today_seconds(), goal = app_settings_home_goal_minutes() * 60u;
+    snprintf(l1, sizeof(l1), "Đọc hôm nay: %u / %u phút", sec / 60u, app_settings_home_goal_minutes());
+    label_on(fb, box.x + box.width / 2, box.y + box.height - 46, 17, l1, EPD_DRAW_ALIGN_CENTER, 0x30, 0xff);
+    EpdRect bar = {box.x + 24, box.y + box.height - 24, box.width - 48, 8};
+    ui_fill_round_rect(fb, bar, 4, 0xd0);
+    unsigned pct = goal ? (sec * 100u / goal) : 0; if (pct > 100u) pct = 100u;
+    bar.width = (int)(bar.width * pct / 100u);
+    if (bar.width > 0) ui_fill_round_rect(fb, bar, 4, 0x20);
+}
+
+static void render_minimal_home(uint8_t *fb) {
+    home_book_t *b = featured();
+    EpdRect showcase = {48, 184, 588, 608};
+    ui_fill_round_rect(fb, showcase, 28, 0xff);
+    home_frame(fb, showcase, 28);
+    if (b->path[0]) {
+        EpdRect cbox = {216, 214, 252, 344};
+        draw_cover(fb, b, cbox);
+        char title[128]; snprintf(title, sizeof(title), "%s", b->title);
+        fit(title, 32, 520);
+        label_on(fb, 342, 594, 32, title, EPD_DRAW_ALIGN_CENTER, 0, 0xff);
+        if (b->author[0]) {
+            char author[128]; snprintf(author, sizeof(author), "%s", b->author);
+            fit(author, 22, 480);
+            label_on(fb, 342, 634, 22, author, EPD_DRAW_ALIGN_CENTER, 0x50, 0xff);
+        }
+        unsigned pct = b->has_progress ? b->progress.pct : 0;
+        EpdRect track = {162, 668, 360, 8}; ui_fill_round_rect(fb, track, 4, 0xd0);
+        track.width = (int)(360 * pct / 100u);
+        if (track.width) ui_fill_round_rect(fb, track, 4, 0x20);
+        char cta[48]; snprintf(cta, sizeof(cta), "Đọc tiếp ngay · %u%%", pct);
+        EpdRect btn = {162, 704, 360, 58};
+        ui_fill_round_rect(fb, btn, 29, UI_GRAY_BLACK);
+        label_on(fb, 342, 733, 24, cta, EPD_DRAW_ALIGN_CENTER, 0xff, UI_GRAY_BLACK);
+    } else {
+        epd_draw_rect((EpdRect){262, 300, 160, 200}, 0x50, fb);
+        ui_fill_rect_fast((EpdRect){341, 300, 2, 200}, 0x50, fb);
+        label_on(fb, 342, 558, 28, "Tối giản · Yêu từng trang sách", EPD_DRAW_ALIGN_CENTER, 0x20, 0xff);
+        label_on(fb, 342, 604, 21, "Chọn một cuốn sách trong Tủ sách để bắt đầu", EPD_DRAW_ALIGN_CENTER, 0x60, 0xff);
+    }
+    EpdRect strip = {48, 814, 588, 168};
+    ui_fill_round_rect(fb, strip, 24, 0xf6);
+    ui_draw_control_frame(fb, strip, 24, 0x70);
+    ui_fill_rect_fast((EpdRect){341, 834, 2, 128}, 0xc8, fb);
+    if (s_reading_days_valid) {
+        vi_lunar_date_t ld = vi_lunar_from_solar(s_date.tm_mday, s_date.tm_mon + 1, s_date.tm_year + 1900);
+        char s1[48], s2[64];
+        snprintf(s1, sizeof(s1), "%02d/%02d/%04d", ld.solar_day, ld.solar_month, ld.solar_year);
+        snprintf(s2, sizeof(s2), "%d/%d ÂL · %s %s", ld.lunar_day, ld.lunar_month,
+                 vi_lunar_can_name(ld.year_can), vi_lunar_chi_name(ld.year_chi));
+        label_on(fb, 194, 868, 28, s1, EPD_DRAW_ALIGN_CENTER, 0, 0xf6);
+        label_on(fb, 194, 910, 20, vi_lunar_weekday_name(ld.weekday), EPD_DRAW_ALIGN_CENTER, 0x50, 0xf6);
+        label_on(fb, 194, 944, 19, s2, EPD_DRAW_ALIGN_CENTER, 0x30, 0xf6);
+    } else {
+        label_on(fb, 194, 898, 21, "Lịch Âm Việt Nam", EPD_DRAW_ALIGN_CENTER, 0x40, 0xf6);
+    }
+    unsigned mins = today_seconds() / 60u;
+    char g1[48], g2[48];
+    snprintf(g1, sizeof(g1), "%u phút hôm nay", mins);
+    snprintf(g2, sizeof(g2), "Mục tiêu: %u phút", app_settings_home_goal_minutes());
+    label_on(fb, 488, 874, 26, g1, EPD_DRAW_ALIGN_CENTER, 0, 0xf6);
+    label_on(fb, 488, 916, 20, g2, EPD_DRAW_ALIGN_CENTER, 0x50, 0xf6);
+    EpdRect gbar = {378, 946, 220, 8}; ui_fill_round_rect(fb, gbar, 4, 0xd0);
+    unsigned pct = app_settings_home_goal_minutes() ? (mins * 100u / app_settings_home_goal_minutes()) : 0;
+    if (pct > 100u) pct = 100u;
+    gbar.width = (int)(220 * pct / 100u);
+    if (gbar.width) ui_fill_round_rect(fb, gbar, 4, 0x20);
+}
+#endif
+
 static void render_root(uint8_t *fb) {
 #ifdef KIIKO_LOCAL_LATENCY
     int64_t probe_home=esp_timer_get_time();
@@ -634,7 +858,15 @@ static void render_root(uint8_t *fb) {
 #else
 #define HOME_STAGE(name) do {} while(0)
 #endif
-    ui_nav_status(fb);ui_text(fb,36,91,VI(44,52),VI("Trang chủ","首页"),EPD_DRAW_ALIGN_LEFT,false);
+    ui_nav_status(fb);
+#if KIIKO_BOARD_METALIO47
+    const uint8_t theme = app_settings_home_theme();
+    const char *hdr_title = theme == 1 ? "Nhật Ký" : theme == 3 ? "Mstupid" : "Trang chủ";
+    ui_text(fb, 36, 91, 44, hdr_title, EPD_DRAW_ALIGN_LEFT, false);
+    draw_home_theme_pill(fb, theme);
+#else
+    ui_text(fb,36,91,VI(44,52),VI("Trang chủ","首页"),EPD_DRAW_ALIGN_LEFT,false);
+#endif
     char value[80];unsigned seconds=today_seconds();
     snprintf(value,sizeof(value),VI("%u phút","%u 分钟"),seconds/60);fit(value,24,180);label(fb,490,118,24,value,EPD_DRAW_ALIGN_RIGHT,0x30);
     ring(fb,540,118,30,7,seconds,app_settings_home_goal_minutes()*60);
@@ -642,12 +874,41 @@ static void render_root(uint8_t *fb) {
     else {epd_fill_circle(618,118,30,0x30,fb);label(fb,618,118,30,VI("M","K"),EPD_DRAW_ALIGN_CENTER,0xff);}
     HOME_STAGE("header");
 #if KIIKO_BOARD_METALIO47
+    if (theme == 3) {
+        render_minimal_home(fb);
+        draw_home_dock(fb);
+        ui_nav_draw(fb, 0);
+        return;
+    }
+    if (theme == 0) {
+        draw_shadow_window_card(fb);
+        ui_draw_separator(fb, 588, 36, 612, 0x60);
+        if (app_settings_home_component() == APP_HOME_FOLDER) {
+            ui_home_folder_draw(fb, s_folder, s_folder_fast, (EpdRect){24, 604, 320, 350});
+            label(fb, 184, 985, 22, "Đọc gần đây", EPD_DRAW_ALIGN_CENTER, 0x50);
+        } else {
+            clock_draw_region(fb, (EpdRect){24, 640, 320, 350}, &s_date, app_settings_main_fast_refresh(),
+                              clock_style(app_settings_home_component()), (EpdRect){24, 640, 320, 326}, s_widget_phase);
+            label(fb, 184, 985, 22, component_name(app_settings_home_component()), EPD_DRAW_ALIGN_CENTER, 0x50);
+        }
+        draw_lunar_mini_card(fb, (EpdRect){356, 606, 292, 382});
+        draw_home_dock(fb);
+        ui_nav_draw(fb, 0);
+        return;
+    }
     const uint8_t card_gray=0xff;
 #else
     const uint8_t card_gray=app_settings_main_fast_refresh()?0xff:0xee;
 #endif
     ui_fill_round_rect(fb,(EpdRect){36,184,612,378},28,card_gray);
     home_frame(fb,(EpdRect){36,184,612,378},28);
+#if KIIKO_BOARD_METALIO47
+    if (theme == 1) {
+        /* Journal margin rule + subtle ruled lines */
+        ui_fill_rect_fast((EpdRect){50, 198, 2, 350}, 0xb0, fb);
+        for (int ry = 296; ry <= 516; ry += 44) ui_hairline(fb, ry, 260, 368, 0xe0);
+    }
+#endif
     for(int side=0;side<2;++side) {
         int x=side?648:36;epd_fill_circle(x,252,14,0xff,fb);circle_frame(fb,x,252,14);
         ui_fill_rect_fast((EpdRect){side?x:0,237,side?36:36,30},0xff,fb);
@@ -675,6 +936,11 @@ static void render_root(uint8_t *fb) {
     } else label_on(fb,342,410,22,VI("Mở một cuốn sách để đọc tiếp tại đây","打开一本书后，会在这里继续阅读"),EPD_DRAW_ALIGN_CENTER,0x60,card_gray);
     HOME_STAGE("card_body");
     ui_draw_separator(fb,606,36,612,0x50);
+#if KIIKO_BOARD_METALIO47
+    if (theme == 1) {
+        draw_lunar_mini_card(fb, (EpdRect){36, 616, 298, 374});
+    } else
+#endif
     if(app_settings_home_component()==APP_HOME_FOLDER) {
         ui_home_folder_draw(fb,s_folder,s_folder_fast,(EpdRect){24,604,320,350});
         label(fb,184,985,22,VI("Đọc gần đây","最近阅读"),EPD_DRAW_ALIGN_CENTER,0x50);
@@ -699,6 +965,9 @@ static void render_root(uint8_t *fb) {
     } else label(fb,496,754,20,VI("Hãy cài ngày và giờ trước","请先设置日期与时间"),EPD_DRAW_ALIGN_CENTER,0x60);
     label(fb,642,985,21,VI("· Đạt mục tiêu","· 已闭环"),EPD_DRAW_ALIGN_RIGHT,0x50);
     HOME_STAGE("calendar");
+#if KIIKO_BOARD_METALIO47
+    draw_home_dock(fb);
+#endif
     ui_nav_draw(fb,0);
     HOME_STAGE("nav");
 #undef HOME_STAGE
@@ -1116,6 +1385,44 @@ static app_redraw_t on_gesture(app_ctx_t *ctx,const ui_gesture_event_t *ev) {
         if(old!=s_goal_draft){s_area=(EpdRect){36,198,612,830};return APP_REDRAW_AREA;}
     }else {
         int tab=ui_nav_hit(x,y);if(tab>=0){ui_nav_request(ctx,tab);return APP_REDRAW_NONE;}
+#if KIIKO_BOARD_METALIO47
+        if(hit(home_theme_pill_rect(),x,y)){
+            app_settings_set_home_theme((uint8_t)((app_settings_home_theme()+1u)%4u));
+            return APP_REDRAW_PAGE;
+        }
+        for(int i=0;i<4;++i){
+            if(!hit(home_dock_rect(i),x,y))continue;
+            extern const app_desc_t app_music, app_lunar, app_games, app_transfer;
+            static const app_desc_t *const dock_apps[4]={&app_music,&app_lunar,&app_games,&app_transfer};
+            (void)metalio_haptic_click();
+            ctx->request_app=dock_apps[i];
+            return APP_REDRAW_NONE;
+        }
+        const uint8_t cur_theme=app_settings_home_theme();
+        if(cur_theme==3){
+            if(hit((EpdRect){48,184,588,608},x,y)){
+                home_book_t *b=featured();
+                if(b->path[0]&&app_book_request_open_from_home(b->path)){
+                    (void)metalio_haptic_click();
+                    ui_nav_request(ctx,1);return APP_REDRAW_NONE;
+                }
+                ui_nav_request(ctx,1);return APP_REDRAW_NONE;
+            }
+            if(hit((EpdRect){48,814,294,168},x,y)){
+                extern const app_desc_t app_lunar;
+                ctx->request_app=&app_lunar;return APP_REDRAW_NONE;
+            }
+            if(hit((EpdRect){342,814,294,168},x,y)||hit((EpdRect){510,88,60,60},x,y)){
+                refresh_days();s_goal_draft=app_settings_home_goal_minutes();s_view=HOME_GOAL;s_save_error=false;return APP_REDRAW_PAGE;
+            }
+        } else if(cur_theme==1&&hit((EpdRect){36,616,298,374},x,y)){
+            extern const app_desc_t app_lunar;
+            ctx->request_app=&app_lunar;return APP_REDRAW_NONE;
+        } else if(cur_theme==0&&hit((EpdRect){356,606,292,284},x,y)){
+            extern const app_desc_t app_lunar;
+            ctx->request_app=&app_lunar;return APP_REDRAW_NONE;
+        }
+#endif
         if(hit((EpdRect){24,640,320,365},x,y)){
             if(app_settings_home_component()==APP_HOME_FOLDER){ui_nav_request(ctx,1);return APP_REDRAW_NONE;}
             s_time_trail.valid=false;s_view=HOME_TIME;s_time_pending=false;s_time_stamp=-1;refresh_days();return APP_REDRAW_PAGE;

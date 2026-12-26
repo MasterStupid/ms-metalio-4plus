@@ -29,6 +29,18 @@ typedef enum {APP_AI_REFRESH,APP_AI_BOOKMARK,APP_AI_FRONTLIGHT,APP_AI_HOME,APP_A
 /// AI键短按独立保存在S31设置；仅成功提交才改变当前映射。/ Persist S31 AI taps, changing the live mapping only after a successful commit.
 app_ai_action_t app_settings_ai_short(void);
 esp_err_t app_settings_set_ai_short(app_ai_action_t action);
+/// Mstupid v0.3.0: Home layout theme (0=Shadow Window, 1=Journal, 2=Classic, 3=Minimal).
+uint8_t app_settings_home_theme(void);
+void app_settings_set_home_theme(uint8_t theme);
+/// Mstupid v0.3.0: Reader Night Mode (dark background, white text).
+bool app_settings_reader_night_mode(void);
+void app_settings_set_reader_night_mode(bool on);
+/// Mstupid v0.3.0: Reader Focus Reading (Bionic bold word prefix).
+bool app_settings_reader_focus_mode(void);
+void app_settings_set_reader_focus_mode(bool on);
+/// Mstupid v0.3.0: Reader Page Border style (0=Off, 1=Thin, 2=Double, 3=Classic Corner, 4=Book Spine).
+uint8_t app_settings_reader_border_style(void);
+void app_settings_set_reader_border_style(uint8_t style);
 #else
 #endif
 void app_settings_set_sleep_mode(app_sleep_mode_t mode);

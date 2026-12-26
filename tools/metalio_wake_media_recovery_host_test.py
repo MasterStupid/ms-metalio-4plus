@@ -69,6 +69,7 @@ static bool app_font_recover_media(void){assert(mounted&&verified&&!mounting);++
 static bool app_font_retry_active(void){return false;}
 static void page_lost(app_ctx_t *c){(void)c;++lost;}
 static void page_ready(app_ctx_t *c){(void)c;assert(mounted&&verified&&!mounting);++ready;}
+static inline void metalio_audio_on_media_lost(void){}
 '''
 for name in ('lock_media_result', 'lock_resume_media_io', 'lock_resume_io_service',
              'app_sleep_media_ready', 'app_sleep_media_failed', 'app_sleep_discard_media_io'):
