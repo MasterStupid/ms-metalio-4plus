@@ -146,7 +146,11 @@ static int8_t s_book_weight_fine;
 static bool s_book_antialias = true;
 static char s_book_background[288];
 static uint8_t s_reader_full_pages = 15;
+#if KIIKO_BOARD_METALIO47
+static uint8_t s_reader_turn_effect = 2;
+#else
 static uint8_t s_reader_turn_effect;
+#endif
 static uint8_t s_book_line = 130, s_book_para = 50, s_book_margin = 24;
 static bool s_reader_power_turn;
 static bool s_reader_immersive;
@@ -340,7 +344,11 @@ void app_settings_init(void) {
     if (nvs_get_u8(h, NVS_KEY_READER_FULL, &reader_full_pages) == ESP_OK &&
         reader_full_pages_valid(reader_full_pages))
         s_reader_full_pages = reader_full_pages;
+#if KIIKO_BOARD_METALIO47
+    uint8_t reader_turn_effect = 2;
+#else
     uint8_t reader_turn_effect = 0;
+#endif
     if (nvs_get_u8(h, NVS_KEY_READER_TURN, &reader_turn_effect) == ESP_OK && reader_turn_effect <= READER_TURN_EFFECT_MAX)
         s_reader_turn_effect = reader_turn_effect;
     uint8_t power_turn = 0;

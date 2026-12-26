@@ -1,5 +1,11 @@
 # 版本变更 / Changelog
 
+## Mstupid Metalio S31 0.3.1 · Smooth Page Turns & Phone-Style Swipe-Up Close Book
+
+- **Phone-Style Swipe-Up to Close Book (`main/apps/app_book.c`):** Swiping up from the bottom edge (bottom 140 px home-bar strip, with a subtle centered home indicator pill in fullscreen mode) immediately saves progress with haptic feedback and closes the current book back to Home or Shelf — matching iOS/Android swipe-home muscle memory. Also added an explicit `Đóng sách` button directly on the 6-item bottom reader toolbar.
+- **Instant Center-Tap Toolbar & 0 ms Side Taps (`main/apps/app_book.c`):** Tapping the center of a reading page now immediately toggles the bottom reader toolbar (`Mục lục`, `Dấu trang`, `Thống kê`, `Cài đọc`, `Cài chữ`, `Đóng sách`) with zero chapter reflow and zero 340 ms wait; side taps turn pages instantaneously while illustrations retain double-tap zoom.
+- **Ultra-Smooth Page Turning & Live Flick Recognition (`main/settings.c`, `main/apps/app_book.c`):** Defaulted `metalio47` reader refresh to fast smooth turns (`Đọc nhanh (Mượt)`, 24-phase DU20+4 ~260 ms instead of 52-phase ~650 ms GL48), added live 56 px finger-flick detection on `UI_GESTURE_MOVE` (triggering turns before finger lift so casual thumb flicks never drop, plus smooth 60 px shelf flicks), and eliminated redundant 416 KB PSRAM cache re-stores on cached page hits.
+
 ## Mstupid Metalio S31 0.3.0 · Music Player, Home Themes, Reader Upgrades, Lunar Calendar & Games
 
 - **MP3/WAV Music Player & BH1098G Bluetooth Audio (`components/metalio_audio/`, `main/apps/app_music.c`):** Added offline MP3 (`dr_mp3`, MIT-0) & WAV playback with Q16.16 resampling to 16 kHz I2S0 slave for the onboard BH1098G codec + `NS4150B` speaker (`FCA9555 P0.4`), 3 audio output modes (`Loa ngoài`, `Tai nghe BT TX` scan/connect/disconnect, `Loa BT RX`), background playback while reading, sleep timer, Pocket Lock (double-tap unlock), ID3v2/ID3v1 tags, SD media-loss / sleep safety hooks, and Wi-Fi `/music-upload` to `/sdcard/music`.

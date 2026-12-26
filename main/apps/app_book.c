@@ -213,7 +213,11 @@ static ui_online_fonts_t s_online_fonts;
 #define BOOK_MARGIN_MIN 0
 #define BOOK_MARGIN_MAX 48
 #define BOOK_MARGIN_CHOICES 9
+#if KIIKO_BOARD_METALIO47
+#define BOOK_TOOL_COUNT 6
+#else
 #define BOOK_TOOL_COUNT 5
+#endif
 #define BOOK_FONT_PAGE 9
 #define BOOKMARK_MAX 24
 #define BOOKMARK_ROWS 6
@@ -540,6 +544,7 @@ static uint32_t s_next_generation;
 static uint8_t* s_next_fb;
 static int s_next_page = -1, s_prep_page = -1;
 #if KIIKO_BOARD_METALIO47
+static bool s_reader_swipe_fired;
 static size_t s_chapter_warm_target=SIZE_MAX;
 static bool s_chapter_warm_done;
 static int64_t s_chapter_warm_retry;
@@ -2132,6 +2137,9 @@ static void draw_reader_tool_icon(uint8_t* fb, int cx, int cy, int kind, bool se
         UI_ICON_CHART_COLUMN,  // 2 阅读统计
         UI_ICON_BOOK_OPEN,     // 3 阅读设置 / Reading settings
         UI_ICON_TYPE,          // 4 字体设置
+#if KIIKO_BOARD_METALIO47
+        UI_ICON_X,             // 5 Đóng sách / Close book
+#endif
     };
     if (kind < 0 || kind >= (int)(sizeof(tools) / sizeof(tools[0]))) return;
     const ui_icon_t icon = (kind == 1 && selected) ? UI_ICON_BOOKMARK_CHECK : tools[kind];
@@ -2743,8 +2751,8 @@ static void draw_reading_settings(uint8_t* fb) {
     else copy_text(interval, sizeof(interval), VI("Mặc định", "不强制"));
 #endif
     draw_reading_card(fb, 0, VI("Tự làm mới toàn trang", "自动全刷"), interval, true);
-    draw_reading_card(fb, 1, VI("Hiệu ứng lật trang", "翻页效果"), app_settings_reader_turn_effect()==2?VI("Đọc nhanh (Đen trắng)", "速读黑白"):
-        app_settings_reader_turn_effect()?VI("Gợn sóng", "水波纹"):VI("Tiêu chuẩn", "普通"),true);
+    draw_reading_card(fb, 1, VI("Hiệu ứng lật trang", "翻页效果"), app_settings_reader_turn_effect()==2?VI("Đọc nhanh (Mượt)", "速读黑白"):
+        app_settings_reader_turn_effect()?VI("Gợn sóng", "水波纹"):VI("Rõ nét (16 xám)", "普通"),true);
     draw_reading_card(fb, 2, VI("Vùng chạm lật trang", "翻页模式"), app_settings_reader_vertical_turn() ? VI("Chạm Trên / Dưới", "上下翻页") : VI("Chạm Trái / Phải", "左右翻页"), false);
     draw_reading_toggle(fb, 0, VI("Lật trang bằng nút nguồn", "电源键翻页"), NULL, app_settings_reader_power_turn());
     draw_reading_card(fb, 4, VI("Tuỳ chỉnh phím cứng", "按键控制"), VI("Gán 3 phím", "自定义三键"), false);
@@ -3212,13 +3220,19 @@ static void draw_reader_panel(uint8_t* fb) {
     if (s_reader_panel == READER_PANEL_TOOLS) {
         ui_fill_rect_fast((EpdRect){0, 1096, UI_LOCK_WIDTH, 120}, UI_GRAY_WHITE, fb);
         ui_hairline(fb, 1096, 0, UI_LOCK_WIDTH, 0x98);
+#if KIIKO_BOARD_METALIO47
+        const char* labels[] = {"Mục lục", "Dấu trang", "Thống kê", "Cài đọc", "Cài chữ", "Đóng sách"};
+        const int label_px = 18;
+#else
         const char* labels[] = {VI("Mục lục", "目录"), VI("Dấu trang", "书签"), VI("Thống kê đọc", "阅读统计"), VI("Cài đặt đọc", "阅读设置"), VI("Cài đặt chữ", "字体设置")};
+        const int label_px = 20;
+#endif
         for (int i = 0; i < BOOK_TOOL_COUNT; ++i) {
             EpdRect rect = tool_rect(i);
             int cx = rect.x + rect.width / 2;
             bool bookmarked = i == 1 && bookmark_is_current();
             draw_reader_tool_icon(fb, cx, 1138, i, bookmarked);
-            ui_text_box(fb,(EpdRect){rect.x+6,1159,rect.width-12,40},20,bookmarked?VI("Đã lưu", "已书签"):labels[i],EPD_DRAW_ALIGN_CENTER,false);
+            ui_text_box(fb,(EpdRect){rect.x+4,1159,rect.width-8,40},label_px,bookmarked?VI("Đã lưu", "已书签"):labels[i],EPD_DRAW_ALIGN_CENTER,false);
         }
     } else if (s_reader_panel == READER_PANEL_FONT_SETTINGS) draw_font_settings(fb);
     else if (s_reader_panel == READER_PANEL_WEIGHT_SETTINGS) draw_weight_settings(fb);
@@ -3823,10 +3837,20 @@ static void draw_reader_outer(uint8_t *fb,size_t page) {
     draw_reader_images(fb, page, body);
     if (s_reader_fullscreen) {
         // Full-book progress uses the last few screen rows and no footer text.
+#if KIIKO_BOARD_METALIO47
+        EpdRect track = {36, READER_FULLSCREEN_PROGRESS_TOP + 1, UI_LOCK_WIDTH - 72, 2};
+        ui_fill_round_rect(fb, track, 1, 0xb0);
+        track.width = track.width * (int)percent(page) / 100;
+        if (track.width) ui_fill_round_rect(fb, track, 1, UI_GRAY_BLACK);
+        if (s_reader_panel == READER_PANEL_NONE) {
+            ui_fill_round_rect(fb, (EpdRect){(UI_LOCK_WIDTH - 136) / 2, READER_FULLSCREEN_PROGRESS_TOP + 6, 136, 4}, 2, 0x50);
+        }
+#else
         EpdRect track = {36, READER_FULLSCREEN_PROGRESS_TOP + 3, UI_LOCK_WIDTH - 72, 3};
         ui_fill_round_rect(fb, track, 1, 0x90);
         track.width = track.width * (int)percent(page) / 100;
         if (track.width) ui_fill_round_rect(fb, track, 1, UI_GRAY_BLACK);
+#endif
     } else {
         EpdRect track = progress_rect();
         EpdRect bar = {track.x, track.y + 16, track.width, 12};
@@ -4595,7 +4619,7 @@ static app_redraw_t paint_reading(app_ctx_t* ctx, enum EpdDrawMode mode) {
     // A prefetched page can be minutes old; replace its status with the current time.
     if (cached && reader_status_visible()) reader_status_paint(ctx->fb);
 #if KIIKO_BOARD_METALIO47
-    if(!s_toolbar&&!s_clear_confirm&&!s_reader_notice[0]&&!book_layout_page_image_count(s_page)&&
+    if(!cached&&!s_toolbar&&!s_clear_confirm&&!s_reader_notice[0]&&!book_layout_page_image_count(s_page)&&
        !app_settings_book_background_path()[0])
         (void)reader_page_cache_store(s_page,book_layout_generation(),ctx->fb,fb_bytes(),s_page);
     apply_reader_night_overlay(ctx->fb);
@@ -6494,6 +6518,12 @@ static app_redraw_t reader_panel_action(app_ctx_t* ctx, uint16_t x, uint16_t y) 
                 reader_chapter_jump_begin();
             } else if (i == 3) {
                 s_reader_panel = READER_PANEL_REFRESH_SETTINGS;
+#if KIIKO_BOARD_METALIO47
+            } else if (i == 5) {
+                (void)metalio_haptic_click();
+                if (s_reader_return_home) ctx->request_back_ripple = true;
+                return reader_return(ctx);
+#endif
             } else {
                 s_line_spacing = app_settings_book_line_spacing();
                 s_reader_slider = -1;
@@ -7292,6 +7322,29 @@ static app_redraw_t action_at(app_ctx_t* ctx, uint16_t x, uint16_t y) {
         EpdRect tap_area = body_rect();
         if (reader_image_slots(s_page)) tap_area = ui_rect_union(tap_area, book_layout_image_rect());
         if (!ui_rect_hit(tap_area, x, y)) return APP_REDRAW_NONE;
+#if KIIKO_BOARD_METALIO47
+        if (!reader_zoom_mode() && !reader_page_image_hit(x, y)) {
+            if (book_reader_center(tap_area, x, y)) {
+                s_reader_tap.pending = false;
+                s_reader_slider = -1;
+                s_reader_panel = (s_reader_panel == READER_PANEL_TOOLS)
+                    ? READER_PANEL_NONE : READER_PANEL_TOOLS;
+                s_stats_activity_ms = ctx->now_ms;
+                ctx->user_activity = true;
+                pause_reader_prep();
+                return APP_REDRAW_PAGE;
+            }
+            int dir = book_reader_tap_direction(tap_area, x, y,
+                                                app_settings_reader_vertical_turn(),
+                                                app_settings_book_vertical());
+            if (dir) {
+                s_reader_tap.pending = false;
+                ctx->user_activity = true;
+                return turn_page(ctx, dir);
+            }
+            return APP_REDRAW_NONE;
+        }
+#endif
         // 整页插图任意位置双击都算双击（用于定点缩放），单击延后到双击窗口后再翻页；
         // 其它页面仍是原来的中间双击全屏、两侧单击翻页。
         // On a whole-page illustration a double tap counts anywhere (point-anchored zoom) and a
@@ -7380,6 +7433,9 @@ static void on_enter(app_ctx_t* ctx) {
     shelf_category_init();
     s_category_menu=false;
     s_reader_tap.pending = false;
+#if KIIKO_BOARD_METALIO47
+    s_reader_swipe_fired = false;
+#endif
     s_shelf_page_pending = false;
     // 设置页试按的旧事件不得在开书后翻页。/ Discard remote tests from earlier pages before opening a book.
     ble_pt_event_t old_key;
@@ -7482,6 +7538,9 @@ static void book_on_exit(app_ctx_t* ctx) {
     shelf_category_remember(ctx);
     s_category_menu=false;
     s_reader_tap.pending = false;
+#if KIIKO_BOARD_METALIO47
+    s_reader_swipe_fired = false;
+#endif
     s_shelf_page_pending = false;
     ui_keyboard_end();
     s_presented_view = -1;
@@ -7514,6 +7573,9 @@ static void book_on_media_lost(app_ctx_t* ctx) {
     shelf_category_remember(ctx);
     s_category_menu=false;
     s_reader_tap.pending = false;
+#if KIIKO_BOARD_METALIO47
+    s_reader_swipe_fired = false;
+#endif
     lock_draw();
     save_progress();
     free_book();
@@ -7660,6 +7722,7 @@ static app_redraw_t paint_control(app_ctx_t* ctx, EpdRect rect) {
 // Horizontal swipes work in both tap modes; vertical mode also keeps vertical swipes.
 // 从屏幕底部120px上滑呼出工具栏；其他面板保留自己的滑动，正文中部仍按翻页模式解释。
 // Open tools from the bottom 120px; other panels keep their own swipes and mid-body gestures retain turn semantics.
+#if !KIIKO_BOARD_METALIO47
 static bool reader_tools_swipe(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
     if (s_view != READING || !s_text || s_reader_panel != READER_PANEL_NONE ||
         s_clear_confirm || s_scan_pending || ctx->consumed || ev->type != UI_GESTURE_SWIPE_U ||
@@ -7672,6 +7735,7 @@ static bool reader_tools_swipe(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
     pause_reader_prep();
     return true;
 }
+#endif
 static int reader_swipe_direction(ui_gesture_type_t type, bool vertical) {
     int direction = 0;
     if (type == UI_GESTURE_SWIPE_L || (vertical && type == UI_GESTURE_SWIPE_U)) direction = 1;
@@ -7679,6 +7743,63 @@ static int reader_swipe_direction(ui_gesture_type_t type, bool vertical) {
     if (direction && !vertical && app_settings_book_vertical()) direction = -direction;
     return direction;
 }
+#if KIIKO_BOARD_METALIO47
+/* Vuốt từ cạnh dưới (140px đáy) hướng lên trên để đóng sách như đóng app trên điện thoại. */
+static bool reader_close_swipe(app_ctx_t *ctx, const ui_gesture_event_t *ev) {
+    if (s_view != READING || !s_text ||
+        (s_reader_panel != READER_PANEL_NONE && s_reader_panel != READER_PANEL_TOOLS) ||
+        s_clear_confirm || s_scan_pending || ctx->consumed ||
+        ev->x0 >= UI_LOCK_WIDTH || ev->y0 < UI_LOCK_HEIGHT - 140 || ev->y0 >= UI_LOCK_HEIGHT)
+        return false;
+    int dx = (int)ev->x - (int)ev->x0;
+    int dy = (int)ev->y - (int)ev->y0;
+    int ax = dx < 0 ? -dx : dx;
+    int ay = dy < 0 ? -dy : dy;
+    bool triggered = false;
+    if (ev->type == UI_GESTURE_SWIPE_U) {
+        triggered = true;
+    } else if (ev->type == UI_GESTURE_MOVE) {
+        triggered = (dy <= -88 && ay * 2 >= ax * 3);
+    } else if (ev->type == UI_GESTURE_CANCEL && (!ctx->touch || ctx->touch->count <= 1) &&
+               ev->hold_ms <= 650) {
+        triggered = (dy <= -56 && ay > ax);
+    }
+    if (!triggered) return false;
+    s_reader_swipe_fired = true;
+    s_reader_tap.pending = false;
+    s_pressed_control = s_reader_slider = -1;
+    s_reader_panel = READER_PANEL_NONE;
+    s_stats_activity_ms = ctx->now_ms;
+    ctx->user_activity = true;
+    (void)metalio_haptic_click();
+    if (s_reader_return_home) ctx->request_back_ripple = true;
+    return true;
+}
+
+/* Nhận diện lướt nhẹ mượt (từ 56px ngay khi đang vuốt hoặc 48px khi nhả nhanh) để không rớt thao tác lật trang. */
+static int reader_live_flick_dir(const app_ctx_t *ctx, const ui_gesture_event_t *ev, bool vertical) {
+    if (!ev || ctx->consumed) return 0;
+    bool is_move = (ev->type == UI_GESTURE_MOVE);
+    bool is_fast_cancel = (ev->type == UI_GESTURE_CANCEL &&
+                           (!ctx->touch || ctx->touch->count <= 1) &&
+                           ev->hold_ms <= 600);
+    if (!is_move && !is_fast_cancel) return 0;
+    int dx = (int)ev->x - (int)ev->x0;
+    int dy = (int)ev->y - (int)ev->y0;
+    int ax = dx < 0 ? -dx : dx;
+    int ay = dy < 0 ? -dy : dy;
+    const int min_h = is_move ? 56 : 48;
+    const int min_v = is_move ? 64 : 56;
+    if (ax >= min_h && ax * 2 >= ay * 3) {
+        return reader_swipe_direction(dx < 0 ? UI_GESTURE_SWIPE_L : UI_GESTURE_SWIPE_R, vertical);
+    }
+    if (vertical && ay >= min_v && ay * 2 >= ax * 3 &&
+        !(ev->y0 >= UI_LOCK_HEIGHT - 140 && dy < 0)) {
+        return reader_swipe_direction(dy < 0 ? UI_GESTURE_SWIPE_U : UI_GESTURE_SWIPE_D, true);
+    }
+    return 0;
+}
+#endif
 
 static app_redraw_t reader_chapter_jump_gesture(app_ctx_t *ctx,const ui_gesture_event_t *ev,bool *handled) {
     *handled=false;
@@ -7950,7 +8071,16 @@ static app_redraw_t gesture_event(app_ctx_t* ctx, const ui_gesture_event_t* ev) 
          !reader_page_image_hit(ev->x0, ev->y0) &&
          !book_reader_center(body_rect(), ev->x0, ev->y0)))
         s_reader_tap.pending = false;
+#if KIIKO_BOARD_METALIO47
+    if (ev->type == UI_GESTURE_PRESS) s_reader_swipe_fired = false;
+    else if (s_reader_swipe_fired) {
+        if (ev->type != UI_GESTURE_MOVE) s_reader_swipe_fired = false;
+        return APP_REDRAW_NONE;
+    }
+    if (reader_close_swipe(ctx, ev)) return reader_return(ctx);
+#else
     if (reader_tools_swipe(ctx, ev)) return APP_REDRAW_PAGE;
+#endif
     bool jump_handled=false;
     app_redraw_t jump_redraw=reader_chapter_jump_gesture(ctx,ev,&jump_handled);
     if(jump_handled)return jump_redraw;
@@ -8079,7 +8209,7 @@ static app_redraw_t gesture_event(app_ctx_t* ctx, const ui_gesture_event_t* ev) 
         // 两个设置入口松手后一次推最终面板，不先为按下态阻塞一整轮DU20。
         // Primary setting entries present their final sheet on release without a blocking DU20 press pass.
         if(s_view==SHELF&&start>=116&&start<=119)(void)metalio_haptic_click();
-        bool panel_entry=s_view==READING&&s_reader_panel==READER_PANEL_TOOLS&&(start==203||start==204);
+        bool panel_entry=s_view==READING&&s_reader_panel==READER_PANEL_TOOLS&&(start==203||start==204||start==205);
         s_pressed_control=panel_entry?-1:start;
         if(panel_entry)return APP_REDRAW_NONE;
 #else
@@ -8124,10 +8254,31 @@ static app_redraw_t gesture_event(app_ctx_t* ctx, const ui_gesture_event_t* ev) 
         if (s_view == READING && (!s_toolbar || (s_reader_panel == READER_PANEL_TOOLS && ev->y0 < 1096)) &&
             ui_rect_hit(body_rect(), ev->x0, ev->y0)) {
             int direction = reader_swipe_direction(ev->type, app_settings_reader_vertical_turn());
+#if KIIKO_BOARD_METALIO47
+            if (!direction) {
+                direction = reader_live_flick_dir(ctx, ev, app_settings_reader_vertical_turn());
+                if (direction && ev->type == UI_GESTURE_MOVE) s_reader_swipe_fired = true;
+            }
+#endif
             if (direction) { ctx->user_activity = true; return turn_page(ctx, direction); }
-        } else if (s_view == SHELF && (ev->type == UI_GESTURE_SWIPE_L || ev->type == UI_GESTURE_SWIPE_R)) {
-            app_redraw_t result = shelf_turn_page(ctx, ev->type == UI_GESTURE_SWIPE_L ? 1 : -1);
-            if (result != APP_REDRAW_NONE) return result;
+        } else if (s_view == SHELF) {
+            int shelf_dir = ev->type == UI_GESTURE_SWIPE_L ? 1 : ev->type == UI_GESTURE_SWIPE_R ? -1 : 0;
+#if KIIKO_BOARD_METALIO47
+            if (!shelf_dir && !ctx->consumed &&
+                (ev->type == UI_GESTURE_MOVE ||
+                 (ev->type == UI_GESTURE_CANCEL && (!ctx->touch || ctx->touch->count <= 1) && ev->hold_ms <= 600))) {
+                int dx = (int)ev->x - (int)ev->x0, dy = (int)ev->y - (int)ev->y0;
+                int ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
+                if (ax >= 60 && ax * 2 >= ay * 3) {
+                    shelf_dir = dx < 0 ? 1 : -1;
+                    if (ev->type == UI_GESTURE_MOVE) s_reader_swipe_fired = true;
+                }
+            }
+#endif
+            if (shelf_dir) {
+                app_redraw_t result = shelf_turn_page(ctx, shelf_dir);
+                if (result != APP_REDRAW_NONE) return result;
+            }
         } else if ((s_view == BULK && !s_batch_confirm) &&
                    (ev->type == UI_GESTURE_SWIPE_U || ev->type == UI_GESTURE_SWIPE_D)) {
             return bulk_turn_page(ctx, ev->type == UI_GESTURE_SWIPE_U ? 1 : -1);
